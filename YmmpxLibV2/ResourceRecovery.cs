@@ -33,6 +33,11 @@ public static class ResourceRecoveryService
             searchRoots,
             cancellationToken).ConfigureAwait(false);
 
+        return FromMatches(resource, searchResult);
+    }
+
+    internal static ResourceRecoveryResult FromMatches(PackageManifestResource resource, ResourceSearchResult searchResult)
+    {
         var candidates = searchResult.Matches
             .Select(match => new ResourceRecoveryCandidate(resource, match))
             .ToArray();

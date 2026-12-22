@@ -234,7 +234,7 @@ public static class YmmpxV2Writer
     private static void Report(YmmpxV2WriteOptions options, YmmpxV2WriteStage stage, int current, int total, string? resourceName = null) =>
         options.Progress?.Report(new YmmpxV2WriteProgress(stage, current, total, resourceName));
 
-    private static List<string> FindSequence(string source)
+    internal static List<string> FindSequence(string source)
     {
         var directory = Path.GetDirectoryName(source)!; var name = Path.GetFileNameWithoutExtension(source);
         var match = System.Text.RegularExpressions.Regex.Match(name, "^(.*?)(\\d+)$");

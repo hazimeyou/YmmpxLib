@@ -40,7 +40,7 @@ RecognizableとReadableは別である。将来、旧Readerを提供しなくな
 - v2 packageをv1 Readerで読むこと
 - future formatを現在のReaderで強制展開すること
 - YMM4 private API互換やPSD Timeline自動再リンク
-- 検索候補の選択・適用、LocalResourceSearch と展開の自動統合、ResourceCache、自動FilePath変更
+- 検索候補の自動選択・自動適用、LocalResourceSearch と展開の自動統合、ResourceCache、自動FilePath変更
 - v1からv2へのmigration、複数project、v3 Reader/Writer
 
 YMM4 GUI上のPSD path変更時再認識問題は、このCore compatibilityの対象外である。

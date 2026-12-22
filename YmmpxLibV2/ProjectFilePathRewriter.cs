@@ -4,14 +4,15 @@ namespace YmmpxLibV2;
 
 internal static class ProjectFilePathRewriter
 {
-    internal static int Rewrite(JsonNode? node, Func<string, string?> convert, CancellationToken token)
+    internal static int Rewrite(JsonNode? node, Func<string, string?> convert, CancellationToken token,
+        Action<JsonObject, string, string>? onFilePath = null)
     {
         token.ThrowIfCancellationRequested();
         var count = 0;
         if (node is JsonArray array)
         {
             foreach (var child in array)
-                count += Rewrite(child, convert, token);
+                count += Rewrite(child, convert, token, onFilePath);
         }
         else if (node is JsonObject obj)
         {
@@ -27,6 +28,7 @@ internal static class ProjectFilePathRewriter
                     if (property.Value is JsonValue value && value.TryGetValue<string>(out var path) &&
                         !string.IsNullOrWhiteSpace(path) && convert(path) is { } destination)
                     {
+                        onFilePath?.Invoke(obj, path, destination);
                         if (first) primary = destination;
                         obj[property.Key] = destination;
                         count++;
@@ -34,7 +36,7 @@ internal static class ProjectFilePathRewriter
                     }
                 }
                 if (property.Value is JsonObject or JsonArray)
-                    count += Rewrite(property.Value, convert, token);
+                    count += Rewrite(property.Value, convert, token, onFilePath);
             }
 
             if (primary is not null && Path.GetExtension(primary).Equals(".psd", StringComparison.OrdinalIgnoreCase))

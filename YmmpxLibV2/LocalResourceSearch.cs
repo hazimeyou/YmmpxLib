@@ -19,16 +19,36 @@ public static class LocalResourceSearch
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        var matches = new List<ResourceSearchMatch>();
+        var results = await FindBatchAsync([resource], searchRoots, cancellationToken).ConfigureAwait(false);
+        return results[0];
+    }
+
+    // A single scan and hash per file for a batch with common roots. Original paths are private
+    // to their own requests and must never become search locations for another request.
+    internal static async Task<ResourceSearchResult[]> FindBatchAsync(
+        ResourceIdentity[] resources, IEnumerable<string> searchRoots, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (resources.Length == 0) return [];
+        if (resources.Length > 1 && resources.Any(item => item.OriginalPath is not null))
+        {
+            var roots = searchRoots.ToArray();
+            var individual = new ResourceSearchResult[resources.Length];
+            for (var i = 0; i < resources.Length; i++)
+                individual[i] = await FindMatchesAsync(resources[i], roots, cancellationToken).ConfigureAwait(false);
+            return individual;
+        }
+
+        var index = new MatchIndex(resources);
         var issues = new List<ResourceSearchIssue>();
         var searchedRoots = new List<string>();
         var examinedFiles = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var readableLocations = 0;
 
-        if (resource.OriginalPath is not null && File.Exists(resource.OriginalPath))
+        if (resources[0].OriginalPath is { } original && File.Exists(original))
         {
             readableLocations++;
-            await TryAddMatchAsync(resource.OriginalPath, resource, matches, issues, examinedFiles, cancellationToken)
+            await TryAddMatchAsync(original, index, issues, examinedFiles, cancellationToken)
                 .ConfigureAwait(false);
         }
 
@@ -51,9 +71,30 @@ public static class LocalResourceSearch
             }
 
             readableLocations++;
-            await SearchRootAsync(fullRoot, resource, matches, issues, examinedFiles, cancellationToken).ConfigureAwait(false);
+            await SearchRootAsync(fullRoot, index, issues, examinedFiles, cancellationToken).ConfigureAwait(false);
         }
 
+        return resources.Select(resource => BuildResult(index.Get(resource), issues, searchedRoots, readableLocations)).ToArray();
+    }
+
+    private sealed class MatchIndex(ResourceIdentity[] resources)
+    {
+        private readonly HashSet<long> lengths = resources.Select(r => r.Length).ToHashSet();
+        private readonly Dictionary<(long, string), List<ResourceSearchMatch>> matches =
+            resources.Select(r => (r.Length, r.Sha256)).Distinct().ToDictionary(key => key, _ => new List<ResourceSearchMatch>());
+
+        internal bool HasLength(long length) => lengths.Contains(length);
+        internal List<ResourceSearchMatch> Get(ResourceIdentity resource) => matches[(resource.Length, resource.Sha256)];
+        internal void Add(ResourceSearchMatch match)
+        {
+            if (matches.TryGetValue((match.Length, match.Sha256), out var list))
+                list.Add(match);
+        }
+    }
+
+    private static ResourceSearchResult BuildResult(List<ResourceSearchMatch> matches,
+        List<ResourceSearchIssue> issues, List<string> searchedRoots, int readableLocations)
+    {
         matches.Sort(static (left, right) => StringComparer.OrdinalIgnoreCase.Compare(left.Path, right.Path));
         var matchKind = matches.Count switch
         {
@@ -73,8 +114,7 @@ public static class LocalResourceSearch
 
     private static async Task SearchRootAsync(
         string root,
-        ResourceIdentity resource,
-        ICollection<ResourceSearchMatch> matches,
+        MatchIndex index,
         ICollection<ResourceSearchIssue> issues,
         ISet<string> examinedFiles,
         CancellationToken cancellationToken)
@@ -118,7 +158,7 @@ public static class LocalResourceSearch
                         continue;
                     }
 
-                    await TryAddMatchAsync(entry, resource, matches, issues, examinedFiles, cancellationToken).ConfigureAwait(false);
+                    await TryAddMatchAsync(entry, index, issues, examinedFiles, cancellationToken).ConfigureAwait(false);
                 }
             }
             catch (UnauthorizedAccessException exception)
@@ -138,8 +178,7 @@ public static class LocalResourceSearch
 
     private static async Task TryAddMatchAsync(
         string path,
-        ResourceIdentity resource,
-        ICollection<ResourceSearchMatch> matches,
+        MatchIndex index,
         ICollection<ResourceSearchIssue> issues,
         ISet<string> examinedFiles,
         CancellationToken cancellationToken)
@@ -151,12 +190,11 @@ public static class LocalResourceSearch
         try
         {
             var fileInfo = new FileInfo(fullPath);
-            if (!fileInfo.Exists || fileInfo.Length != resource.Length)
+            if (!fileInfo.Exists || !index.HasLength(fileInfo.Length))
                 return;
 
             var sha256 = await ResourceIdentity.ComputeSha256Async(fullPath, cancellationToken).ConfigureAwait(false);
-            if (StringComparer.Ordinal.Equals(sha256, resource.Sha256))
-                matches.Add(new ResourceSearchMatch(fullPath, fileInfo.Name, fileInfo.Length, sha256));
+            index.Add(new ResourceSearchMatch(fullPath, fileInfo.Name, fileInfo.Length, sha256));
         }
         catch (UnauthorizedAccessException exception)
         {

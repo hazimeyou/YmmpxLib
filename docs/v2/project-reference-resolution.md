@@ -50,6 +50,6 @@ Writer と Resolver は v1.1.0 と同じ条件で PSD の補助参照を同期�
 
 ImageSequenceは全frameをExtractorが出力し、ResolverはVideoItemの代表PNGの`FilePath`だけを展開先のsequence directoryへ向ける。projectへ他frameの参照を追加しない。
 
-## 将来の利用
+## ローカル復元との関係
 
-現行の YmmpxV2Reader は manifest から同じ `ProjectResourceReference` を作る。package内resourceがない場合のLocalResourceSearch/Recovery Candidateも、将来は同じMappingの解決元を差し替えて接続する。今回それらは実装しない。
+現行の YmmpxV2Reader は manifest から同じ `ProjectResourceReference` を作る。[R6 の復元計画](resource-recovery-plan.md)でもこの参照を使用できる。通常展開からの自動検索・適用は行わない。

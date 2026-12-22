@@ -67,10 +67,12 @@ public sealed record SharedSettings
     {
         ArgumentNullException.ThrowIfNull(resource);
         var settings = Resolve();
-        var target = settings.CheckOriginalPath ? resource : new PackageManifestResource(null, resource.FileName,
-            resource.Length, resource.Sha256, resource.PackagePath, resource.Kind, resource.GroupId);
-        return ResourceRecoveryService.FindCandidatesAsync(target, settings.SearchFolders, cancellationToken);
+        return ResourceRecoveryService.FindCandidatesAsync(settings.ForSearch(resource), settings.SearchFolders, cancellationToken);
     }
+
+    internal PackageManifestResource ForSearch(PackageManifestResource resource) =>
+        CheckOriginalPath || resource.OriginalPath is null ? resource : new PackageManifestResource(null, resource.FileName,
+            resource.Length, resource.Sha256, resource.PackagePath, resource.Kind, resource.GroupId);
 }
 
 /// <summary>Per-operation choices. Null inherits the environment value.</summary>
