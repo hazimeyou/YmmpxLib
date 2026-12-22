@@ -25,12 +25,16 @@ public sealed class YmmpxPackageSession : IYmmpxResourceContentProvider, IAsyncD
     internal YmmpxPackageSession(
         LoadedYmmpxPackage package,
         ZipArchive archive,
-        IReadOnlyDictionary<string, ZipArchiveEntry> entries)
+        IReadOnlyDictionary<string, ZipArchiveEntry> entries, Stream input)
     {
         Package = package;
         this.archive = archive;
         this.entries = entries;
+        if (input is FileStream file && Path.IsPathFullyQualified(file.Name))
+            InputPath = file.Name;
     }
+
+    internal string? InputPath { get; }
 
     /// <inheritdoc />
     public LoadedYmmpxPackage Package { get; }

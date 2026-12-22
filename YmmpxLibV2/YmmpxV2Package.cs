@@ -63,54 +63,69 @@ public static class YmmpxV2Writer
         var outputPath = Path.GetFullPath(request.OutputPath);
         var options = request.Options ?? new YmmpxV2WriteOptions();
         if (!File.Exists(projectPath)) throw new FileNotFoundException("Project file was not found.", projectPath);
-        if (File.Exists(outputPath) && !request.Overwrite) throw new IOException($"Output already exists: {outputPath}");
+        cancellationToken.ThrowIfCancellationRequested();
+        if (OperatingSystem.IsWindows())
+            PackagePathValidator.ValidateWindowsOutput(outputPath);
+        var guard = new PackageOutputInputGuard(outputPath);
+        if (guard.Exists && !request.Overwrite) throw new IOException($"Output already exists: {outputPath}");
         var projectDirectory = Path.GetDirectoryName(projectPath)!;
         var raw = await File.ReadAllTextAsync(projectPath, cancellationToken).ConfigureAwait(false);
         var root = JsonNode.Parse(raw) ?? throw new InvalidDataException("Project JSON is empty.");
-        Report(options, YmmpxV2WriteStage.DiscoveringResources, 0, 0);
+
         var excluded = NormalizeExcluded(options.ExcludedResources, projectDirectory);
-        var sources = CollectResources(root, projectDirectory, excluded, cancellationToken);
+        var protectedPaths = new HashSet<string>(StringComparer.Ordinal) { projectPath };
+        var sources = new List<SourceReference>();
+        Collect(root, projectDirectory, sources, protectedPaths, cancellationToken);
+        // Exclusion affects packaging only. Even a skipped sequence is still source data.
+        guard.Protect(protectedPaths.Concat(excluded));
+        Report(options, YmmpxV2WriteStage.DiscoveringResources, 0, 0);
+        sources.RemoveAll(item => excluded.Contains(item.SourcePath));
         Report(options, YmmpxV2WriteStage.ProcessingProject, 0, sources.Count);
         if (!options.IncludeProjectUiSettings) RemoveProjectUiSettings(root);
         var entries = await CreateEntriesAsync(sources, excluded, options, cancellationToken).ConfigureAwait(false);
         ReplaceFilePaths(root, entries, projectDirectory);
         var manifest = new PackageManifest(entries.Select(entry => entry.Manifest), new PackageManifestProject("project.ymmp", Path.GetFileName(projectPath)));
-        var temporary = Path.Combine(Path.GetDirectoryName(outputPath)!, $".{Path.GetFileName(outputPath)}.{Guid.NewGuid():N}.tmp");
+        var temporary = Path.Combine(Path.GetDirectoryName(outputPath)!, $".{Guid.NewGuid():N}.tmp");
+        PackageOutputInputGuard? staged = null;
         try
         {
-            using (var archive = ZipFile.Open(temporary, ZipArchiveMode.Create))
+            guard.Validate();
+            using (var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
-                Report(options, YmmpxV2WriteStage.WritingPackage, 0, entries.Count);
-                await WriteTextAsync(archive, YmmpxFormatDescriptor.FileName,
-                    YmmpxFormatDescriptorSerializer.Serialize(new YmmpxFormatDescriptor(2, 0, PackageManifest.FileName)), cancellationToken).ConfigureAwait(false);
-                await WriteTextAsync(archive, PackageManifest.FileName, PackageManifestSerializer.Serialize(manifest), cancellationToken).ConfigureAwait(false);
-                await WriteTextAsync(archive, "project.ymmp", root.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }), cancellationToken).ConfigureAwait(false);
-                var current = 0;
-                foreach (var entry in entries.OrderBy(entry => entry.PackagePath, StringComparer.Ordinal))
+                staged = new PackageOutputInputGuard(temporary);
+                using (var archive = new ZipArchive(file, ZipArchiveMode.Create, leaveOpen: true))
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    var zipEntry = archive.CreateEntry(entry.PackagePath, CompressionLevel.Optimal);
-                    await using var input = new FileStream(entry.SourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 128, true);
-                    await using var output = zipEntry.Open();
-                    await input.CopyToAsync(output, 1024 * 128, cancellationToken).ConfigureAwait(false);
-                    Report(options, YmmpxV2WriteStage.WritingResource, ++current, entries.Count, entry.Manifest.FileName);
+                    Report(options, YmmpxV2WriteStage.WritingPackage, 0, entries.Count);
+                    await WriteTextAsync(archive, YmmpxFormatDescriptor.FileName,
+                        YmmpxFormatDescriptorSerializer.Serialize(new YmmpxFormatDescriptor(2, 0, PackageManifest.FileName)), cancellationToken).ConfigureAwait(false);
+                    await WriteTextAsync(archive, PackageManifest.FileName, PackageManifestSerializer.Serialize(manifest), cancellationToken).ConfigureAwait(false);
+                    await WriteTextAsync(archive, "project.ymmp", root.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }), cancellationToken).ConfigureAwait(false);
+                    var current = 0;
+                    foreach (var entry in entries.OrderBy(entry => entry.PackagePath, StringComparer.Ordinal))
+                    {
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var zipEntry = archive.CreateEntry(entry.PackagePath, CompressionLevel.Optimal);
+                        await using var input = new FileStream(entry.SourcePath, FileMode.Open, FileAccess.Read, FileShare.Read, 1024 * 128, true);
+                        await using var output = zipEntry.Open();
+                        await VerifiedCopy.CopyAsync(input, output, entry.Manifest.Length, entry.Manifest.Sha256, cancellationToken).ConfigureAwait(false);
+                        Report(options, YmmpxV2WriteStage.WritingResource, ++current, entries.Count, entry.Manifest.FileName);
+                    }
                 }
+                file.Flush();
+                Report(options, YmmpxV2WriteStage.Finalizing, entries.Count, entries.Count);
             }
-            Report(options, YmmpxV2WriteStage.Finalizing, entries.Count, entries.Count);
-            File.Move(temporary, outputPath, request.Overwrite);
+            cancellationToken.ThrowIfCancellationRequested();
+            var replace = guard.Validate();
+            cancellationToken.ThrowIfCancellationRequested();
+            staged.RequireOriginal(temporary);
+            File.Move(temporary, outputPath, request.Overwrite && replace);
+            staged = null;
             Report(options, YmmpxV2WriteStage.Completed, entries.Count, entries.Count);
         }
-        finally { if (File.Exists(temporary)) File.Delete(temporary); }
+        finally { staged?.TryDelete(temporary); }
     }
 
-    private static List<SourceReference> CollectResources(JsonNode root, string projectDirectory, IReadOnlySet<string> excluded, CancellationToken cancellationToken)
-    {
-        var values = new List<SourceReference>();
-        Collect(root, projectDirectory, values, excluded, cancellationToken, isVideoItem: false);
-        return values;
-    }
-
-    private static void Collect(JsonNode? node, string baseDirectory, List<SourceReference> values, IReadOnlySet<string> excluded, CancellationToken token, bool isVideoItem)
+    private static void Collect(JsonNode? node, string baseDirectory, List<SourceReference> values, HashSet<string> protectedPaths, CancellationToken token)
     {
         token.ThrowIfCancellationRequested();
         if (node is JsonObject obj)
@@ -119,20 +134,38 @@ public static class YmmpxV2Writer
             var video = type?.StartsWith("YukkuriMovieMaker.Project.Items.VideoItem,", StringComparison.Ordinal) == true;
             foreach (var property in obj)
             {
-                if (property.Key.Equals("FilePath", StringComparison.OrdinalIgnoreCase) && property.Value is JsonValue value && value.TryGetValue<string>(out var reference) && !string.IsNullOrWhiteSpace(reference))
+                var filePath = property.Key.Equals("FilePath", StringComparison.OrdinalIgnoreCase);
+                if ((filePath || property.Key.Equals("EnableLayersFilePath", StringComparison.OrdinalIgnoreCase)) &&
+                    property.Value is JsonValue value && value.TryGetValue<string>(out var reference) && !string.IsNullOrWhiteSpace(reference))
                 {
-                    var source = ResolveExisting(baseDirectory, reference);
-                    if (source is not null && !excluded.Contains(source)) values.Add(new SourceReference(reference, source, video && Path.GetExtension(source).Equals(".png", StringComparison.OrdinalIgnoreCase)));
+                    var source = ResolvePath(baseDirectory, reference);
+                    if (source is null) continue;
+                    protectedPaths.Add(source);
+                    if (!filePath) continue;
+                    List<string>? frames = null;
+                    if (video && Path.GetExtension(source).Equals(".png", StringComparison.OrdinalIgnoreCase) &&
+                        Directory.Exists(Path.GetDirectoryName(source)))
+                    {
+                        frames = FindSequence(source);
+                        protectedPaths.UnionWith(frames);
+                    }
+                    if (File.Exists(source)) values.Add(new SourceReference(source, frames));
                 }
-                else Collect(property.Value, baseDirectory, values, excluded, token, video);
+                else Collect(property.Value, baseDirectory, values, protectedPaths, token);
             }
         }
-        else if (node is JsonArray array) foreach (var child in array) Collect(child, baseDirectory, values, excluded, token, isVideoItem);
+        else if (node is JsonArray array) foreach (var child in array) Collect(child, baseDirectory, values, protectedPaths, token);
     }
 
     private static string? ResolveExisting(string baseDirectory, string reference)
     {
-        try { var path = Path.GetFullPath(Path.IsPathRooted(reference) ? reference : Path.Combine(baseDirectory, reference)); return File.Exists(path) ? path : null; }
+        var path = ResolvePath(baseDirectory, reference);
+        return File.Exists(path) ? path : null;
+    }
+
+    private static string? ResolvePath(string baseDirectory, string reference)
+    {
+        try { return Path.GetFullPath(Path.IsPathRooted(reference) ? reference : Path.Combine(baseDirectory, reference)); }
         catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
     }
 
@@ -145,23 +178,19 @@ public static class YmmpxV2Writer
         {
             token.ThrowIfCancellationRequested();
             if (sourceToEntry.ContainsKey(reference.SourcePath)) continue;
-            if (reference.IsVideoPng)
+            if (reference.Frames is { Count: >= 2 } frames)
             {
-                var frames = FindSequence(reference.SourcePath);
-                if (frames.Count >= 2)
-                {
-                    // A sequence is atomic: excluding any frame leaves the representative FilePath untouched.
-                    if (frames.Any(excluded.Contains))
-                        continue;
-                    var group = $"sequence_{++sequenceIndex}";
-                    foreach (var frame in frames)
-                    {
-                        if (sourceToEntry.ContainsKey(frame)) continue;
-                        var path = $"resources/{group}/{Path.GetFileName(frame)}";
-                        sourceToEntry[frame] = await CreateEntryAsync(frame, path, ManifestResourceKind.ImageSequence, group, options, sourceToEntry.Count, references.Count, token).ConfigureAwait(false);
-                    }
+                // A sequence is atomic: excluding any frame leaves the representative FilePath untouched.
+                if (frames.Any(excluded.Contains))
                     continue;
+                var group = $"sequence_{++sequenceIndex}";
+                foreach (var frame in frames)
+                {
+                    if (sourceToEntry.ContainsKey(frame)) continue;
+                    var path = $"resources/{group}/{Path.GetFileName(frame)}";
+                    sourceToEntry[frame] = await CreateEntryAsync(frame, path, ManifestResourceKind.ImageSequence, group, options, sourceToEntry.Count, references.Count, token).ConfigureAwait(false);
                 }
+                continue;
             }
             var fileName = UniqueName(Path.GetFileName(reference.SourcePath), names);
             sourceToEntry[reference.SourcePath] = await CreateEntryAsync(reference.SourcePath, $"resources/{fileName}", DetectKind(reference.SourcePath), null, options, sourceToEntry.Count, references.Count, token).ConfigureAwait(false);
@@ -233,7 +262,7 @@ public static class YmmpxV2Writer
     }
     private static async Task WriteTextAsync(ZipArchive archive, string path, string text, CancellationToken token)
     { var entry = archive.CreateEntry(path); await using var stream = entry.Open(); await using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, false); await writer.WriteAsync(text.AsMemory(), token).ConfigureAwait(false); }
-    private sealed record SourceReference(string OriginalReference, string SourcePath, bool IsVideoPng);
+    private sealed record SourceReference(string SourcePath, List<string>? Frames);
     private sealed record PackageEntry(string SourcePath, string PackagePath, PackageManifestResource Manifest);
 }
 
@@ -251,8 +280,12 @@ public static class YmmpxV2Reader
         {
             archive = new ZipArchive(package, ZipArchiveMode.Read, true);
             var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
-            foreach (var entry in archive.Entries.Where(entry => !entry.FullName.EndsWith("/", StringComparison.Ordinal)))
-            { var path = PackagePathValidator.NormalizeRelativePath(entry.FullName, "entryPath"); if (!entries.TryAdd(path, entry)) throw new InvalidDataException($"Duplicate entry: {path}"); }
+            foreach (var entry in archive.Entries)
+            {
+                var path = PackagePathValidator.ValidateEntry(entry.FullName);
+                if (path is not null && !entries.TryAdd(path, entry))
+                    throw new InvalidDataException($"Duplicate entry: {path}");
+            }
             var manifestEntry = entries.TryGetValue(PackageManifest.FileName, out var value) ? value : throw new InvalidDataException("Manifest is missing.");
             var manifest = PackageManifestSerializer.Deserialize(await ReadTextAsync(manifestEntry, 64L * 1024 * 1024, cancellationToken).ConfigureAwait(false));
             var projectPackagePath = manifest.Project?.PackagePath ?? "project.ymmp";
@@ -263,9 +296,9 @@ public static class YmmpxV2Reader
             {
                 OriginalFileName = manifest.Project?.OriginalFileName ?? Path.GetFileName(projectEntry.FullName)
             };
-            var loaded = new LoadedYmmpxPackage(LoadedYmmpxSourceFormat.V2, loadedProject, manifest.Resources.Select(resource => new LoadedYmmpxResource(resource.PackagePath, resource.FileName, resource.Length, resource.Kind, resource.GroupId)).ToArray(), [])
+            var loaded = new LoadedYmmpxPackage(LoadedYmmpxSourceFormat.V2, loadedProject, manifest.Resources.Select(resource => new LoadedYmmpxResource(resource.PackagePath, resource.FileName, resource.Length, resource.Kind, resource.GroupId) { Sha256 = resource.Sha256 }).ToArray(), [])
             { ProjectReferences = manifest.Resources.Select(resource => new ProjectResourceReference(resource.PackagePath, resource.PackagePath)).ToArray() };
-            var session = new YmmpxPackageSession(loaded, archive, entries); archive = null; return session;
+            var session = new YmmpxPackageSession(loaded, archive, entries, package); archive = null; return session;
         }
         finally { archive?.Dispose(); }
     }

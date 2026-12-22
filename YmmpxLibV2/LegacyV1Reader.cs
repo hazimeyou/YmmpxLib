@@ -60,7 +60,7 @@ public static class LegacyV1Reader
                 new LoadedYmmpxProject(projectEntry.FullName, projectText),
                 resources,
                 links);
-            var session = new YmmpxPackageSession(loadedPackage, archive, entries);
+            var session = new YmmpxPackageSession(loadedPackage, archive, entries, package);
             archive = null;
             return session;
         }
@@ -89,13 +89,11 @@ public static class LegacyV1Reader
         var entries = new Dictionary<string, ZipArchiveEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in archive.Entries)
         {
-            if (entry.FullName.EndsWith("/", StringComparison.Ordinal))
-                continue;
-
-            string path;
+            string? path;
             try
             {
-                path = PackagePathValidator.NormalizeRelativePath(entry.FullName, "entryPath");
+                path = PackagePathValidator.ValidateEntry(entry.FullName);
+                if (path is null) continue;
             }
             catch (ArgumentException exception)
             {
@@ -383,7 +381,10 @@ public sealed record LoadedYmmpxResource(
     string FileName,
     long Length,
     ManifestResourceKind Kind,
-    string? GroupId);
+    string? GroupId)
+{
+    internal string? Sha256 { get; init; }
+}
 
 /// <summary>Normalizes one legacy original-reference to package-resource mapping.</summary>
 public sealed record LegacyResourceLink(string OriginalReference, string PackagePath);

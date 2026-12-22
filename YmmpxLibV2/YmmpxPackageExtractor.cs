@@ -37,95 +37,170 @@ public static class YmmpxPackageExtractor
         options ??= new YmmpxExtractionOptions();
 
         var root = Path.GetFullPath(destinationDirectory);
-        Directory.CreateDirectory(root);
         var project = options.ProjectOverride ?? source.Package.Project;
+        var files = new List<PendingFile>();
+        var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void Plan(string relativePath)
+        {
+            var path = PackageDestinationPathResolver.Resolve(root, relativePath);
+            if (!paths.Add(path))
+                throw new ArgumentException("Duplicate extraction path.");
+            var guard = new PackageOutputInputGuard(path);
+            if (Directory.Exists(path) || (guard.Exists && options.OverwritePolicy != YmmpxOverwritePolicy.Overwrite))
+                throw new YmmpxExtractionException(YmmpxExtractionError.DestinationExists, $"Destination already exists: {path}");
+            if (source is YmmpxPackageSession { InputPath: { } inputPath })
+                guard.Protect([inputPath]);
+            files.Add(new PendingFile(path, guard));
+        }
 
-        string projectFileName;
+        var resources = source.Package.Resources.OrderBy(resource => resource.PackagePath, StringComparer.Ordinal).ToArray();
         try
         {
-            projectFileName = ProjectFileNameValidator.Validate(project.OriginalFileName, nameof(project.OriginalFileName));
-        }
-        catch (ArgumentException exception)
-        {
-            throw new YmmpxExtractionException(YmmpxExtractionError.UnsafePath, "Project output file name is unsafe.", exception);
-        }
-
-        await WriteTextAsync(projectFileName, project.Content, root, options, cancellationToken).ConfigureAwait(false);
-        foreach (var resource in source.Package.Resources.OrderBy(resource => resource.PackagePath, StringComparer.Ordinal))
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            var destinationPath = GetDestinationPath(root, resource.PackagePath);
-            EnsureDestinationAvailable(destinationPath, options);
-
-            try
+            if (OperatingSystem.IsWindows())
+                PackagePathValidator.ValidateWindowsOutput(root);
+            foreach (var resource in resources)
             {
+                cancellationToken.ThrowIfCancellationRequested();
+                Plan(resource.PackagePath);
+            }
+            // Publish the project last so it never points to partially verified resources.
+            Plan(ProjectFileNameValidator.Validate(project.OriginalFileName, nameof(project.OriginalFileName)));
+            foreach (var path in paths)
+                for (var parent = Path.GetDirectoryName(path); parent is not null; parent = Path.GetDirectoryName(parent))
+                    if (paths.Contains(parent))
+                        throw new ArgumentException("A file cannot also be a directory.");
+        }
+        catch (Exception ex) when (ex is ArgumentException or IOException or UnauthorizedAccessException)
+        {
+            throw new YmmpxExtractionException(YmmpxExtractionError.UnsafePath, "Unsafe or inaccessible extraction path.", ex);
+        }
+
+        try
+        {
+            for (var i = 0; i < resources.Length; i++)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var resource = resources[i];
                 await using var input = await source.OpenResourceReadAsync(resource, cancellationToken).ConfigureAwait(false);
-                await CopyToFileAsync(input, destinationPath, options, cancellationToken).ConfigureAwait(false);
+                await files[i].StageAsync(output => VerifiedCopy.CopyAsync(input, output, resource.Length, resource.Sha256, cancellationToken),
+                    cancellationToken).ConfigureAwait(false);
             }
-            catch (YmmpxExtractionException)
+            await files[^1].StageAsync(async output =>
             {
-                throw;
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException or InvalidDataException)
-            {
-                throw new YmmpxExtractionException(YmmpxExtractionError.ResourceWriteFailed, $"Failed to extract resource: {resource.PackagePath}", exception);
-            }
+                await using var writer = new StreamWriter(output, new UTF8Encoding(false), leaveOpen: true);
+                await writer.WriteAsync(project.Content.AsMemory(), cancellationToken).ConfigureAwait(false);
+            }, cancellationToken).ConfigureAwait(false);
+
+            foreach (var file in files)
+                file.Validate();
+            cancellationToken.ThrowIfCancellationRequested();
+            // Once publication begins, finish it or roll back. Do not cancel halfway.
+            Publish(files);
         }
-    }
-
-    private static async Task WriteTextAsync(string packagePath, string content, string root, YmmpxExtractionOptions options, CancellationToken cancellationToken)
-    {
-        var destinationPath = GetDestinationPath(root, packagePath);
-        EnsureDestinationAvailable(destinationPath, options);
-        await WriteFileAtomicallyAsync(destinationPath, async stream =>
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException)
         {
-            await using var writer = new StreamWriter(stream, new UTF8Encoding(false), leaveOpen: true);
-            await writer.WriteAsync(content.AsMemory(), cancellationToken).ConfigureAwait(false);
-            await writer.FlushAsync(cancellationToken).ConfigureAwait(false);
-        }, options, cancellationToken).ConfigureAwait(false);
-    }
-
-    private static Task CopyToFileAsync(Stream input, string destinationPath, YmmpxExtractionOptions options, CancellationToken cancellationToken) =>
-        WriteFileAtomicallyAsync(destinationPath, output => input.CopyToAsync(output, 1024 * 128, cancellationToken), options, cancellationToken);
-
-    private static async Task WriteFileAtomicallyAsync(string destinationPath, Func<Stream, Task> write, YmmpxExtractionOptions options, CancellationToken cancellationToken)
-    {
-        var directory = Path.GetDirectoryName(destinationPath) ?? throw new YmmpxExtractionException(YmmpxExtractionError.UnsafePath, "Destination directory is invalid.");
-        Directory.CreateDirectory(directory);
-        var temporaryPath = Path.Combine(directory, $".{Path.GetFileName(destinationPath)}.{Guid.NewGuid():N}.tmp");
-        try
-        {
-            await using (var output = new FileStream(temporaryPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 1024 * 128, useAsync: true))
-            {
-                await write(output).ConfigureAwait(false);
-                await output.FlushAsync(cancellationToken).ConfigureAwait(false);
-            }
-
-            File.Move(temporaryPath, destinationPath, options.OverwritePolicy == YmmpxOverwritePolicy.Overwrite);
+            throw new YmmpxExtractionException(YmmpxExtractionError.ResourceWriteFailed, "Failed to verify or publish extracted files.", ex);
         }
         finally
         {
-            if (File.Exists(temporaryPath))
-                File.Delete(temporaryPath);
+            foreach (var file in files)
+                file.Cleanup();
         }
     }
 
-    private static string GetDestinationPath(string root, string packagePath)
+    private static void Publish(List<PendingFile> files)
     {
+        var committed = 0;
         try
         {
-            return PackageDestinationPathResolver.Resolve(root, packagePath);
+            foreach (var file in files)
+            {
+                file.Commit();
+                committed++;
+            }
         }
-        catch (ArgumentException exception)
+        catch
         {
-            throw new YmmpxExtractionException(YmmpxExtractionError.UnsafePath, "Package path is unsafe.", exception);
+            for (var i = committed - 1; i >= 0; i--)
+                files[i].TryRestore();
+            throw;
         }
+        foreach (var file in files)
+            file.DiscardBackup();
     }
 
-    private static void EnsureDestinationAvailable(string path, YmmpxExtractionOptions options)
+    private sealed class PendingFile(string path, PackageOutputInputGuard destination)
     {
-        if (options.OverwritePolicy == YmmpxOverwritePolicy.FailIfExists && File.Exists(path))
-            throw new YmmpxExtractionException(YmmpxExtractionError.DestinationExists, $"Destination file already exists: {path}");
+        private readonly string temporary = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.tmp");
+        private string? backup;
+        private PackageOutputInputGuard? staged;
+        private bool published;
+        private long length;
+        private DateTime modified;
+
+        internal async Task StageAsync(Func<Stream, Task> write, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            destination.Validate();
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            PackageOutputInputGuard.EnsureNoLinks(path);
+            await using (var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, true))
+            {
+                staged = new PackageOutputInputGuard(temporary);
+                await write(output).ConfigureAwait(false);
+                await output.FlushAsync(token).ConfigureAwait(false);
+                length = output.Length;
+            }
+            modified = File.GetLastWriteTimeUtc(temporary);
+        }
+
+        internal void Validate()
+        {
+            destination.Validate();
+            staged!.RequireOriginal(temporary);
+            var info = new FileInfo(temporary);
+            if (info.Length != length || info.LastWriteTimeUtc != modified)
+                throw new IOException("Staged extraction file changed.");
+        }
+
+        internal void Commit()
+        {
+            Validate();
+            if (destination.Exists)
+            {
+                backup = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.bak");
+                File.Replace(temporary, path, backup);
+            }
+            else File.Move(temporary, path);
+            published = true;
+        }
+
+        internal void TryRestore()
+        {
+            try
+            {
+                staged!.RequireOriginal(path);
+                if (backup is null) File.Delete(path);
+                else
+                {
+                    destination.RequireOriginal(backup);
+                    File.Move(backup, path, overwrite: true);
+                }
+            }
+            // Preserve the backup if restoration fails and still attempt the other files.
+            catch (IOException) { }
+            catch (UnauthorizedAccessException) { }
+        }
+
+        internal void Cleanup()
+        {
+            if (!published) staged?.TryDelete(temporary);
+        }
+
+        internal void DiscardBackup()
+        {
+            if (backup is not null) destination.TryDelete(backup);
+        }
     }
 }
 

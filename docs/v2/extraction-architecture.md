@@ -20,7 +20,7 @@ LegacyV1Reader / V2Reader / 将来の Reader
 
 `LegacyV1Reader` だけが v1 の links、project marker、ZIP 内構造を解釈する。
 展開処理は format 非依存なので、`LegacyV1Extractor` は作らない。
-将来の V2Reader も同じ package model と content provider を返す。
+YmmpxV2Reader も同じ package model と content provider を返す。
 
 ## Reader と Session
 
@@ -45,7 +45,7 @@ resource の ZIP entry を stream として開く。Reader 固有の `ZipArchive
 
 `YmmpxPackageExtractor.ExtractAsync` は `IYmmpxResourceContentProvider` を受け取り、
 resource package path とprojectの安全な`OriginalFileName`に従って出力先へ書き出す。
-project text は変更せず、resource は stream から `CopyToAsync` でコピーする。
+project text は変更せず、resource はストリームから一定サイズずつ読み込む。
 そのため動画、音声、PSD、連番 PNG を全量メモリへ読み込まない。
 
 Extractor は Source Format を判定せず、`LegacyV1Reader` の concrete type にも依存しない。
@@ -53,18 +53,27 @@ Reader は format 固有の差を common model へ正規化してから渡す。
 
 ### 出力安全性
 
-- package path は共有の `PackagePathValidator` で検証する。
-- project output filenameはPackagePathと混同せず、`OriginalFileName`として検証する。内部`project.ymmp`をそのままユーザー向け出力名に固定しない。
-- 出力 full path が destination root 配下にあることを Extractor でも再確認する。
-- path traversal、絶対 path、drive/UNC path は拒否する。
-- resource は `PackagePath` の ordinal 順で展開する。
-- default の overwrite policy は `FailIfExists`。明示した `Overwrite` のみ既存ファイルを置換する。
-- 各ファイルは同一 directory の temporary file に書き切ってから move するため、
-  1 ファイル単位で中途半端な出力を残さない。
+1. `PackagePathValidator` は ZIP のディレクトリエントリも検証する。絶対パス、ドライブ指定、
+   空要素、ドット要素、Windows 予約名、禁止文字、末尾の空白・ピリオドを拒否する。
+   区切りは従来どおりスラッシュに正規化する。展開前にプロジェクト名と全素材の出力先を検証し、
+   名前の重複、ファイルとディレクトリの衝突、出力先や祖先の再解析ポイントを拒否する。
+2. 既定の `FailIfExists` は既存ファイルを置換しない。明示した `Overwrite` でも開始後に
+   新規作成・差し替えされた出力は拒否する。Reader に直接渡したパス付き FileStream の
+   入力アーカイブも保護する。独自ストリームでは呼び出し側が入力と出力を分離する。
+3. 全素材とプロジェクトをそれぞれ出力先と同じディレクトリの一時ファイルに書き込む。
+   素材の実長を確認し、v2 Reader 由来の素材は manifest の SHA-256 と照合する。
+   不一致は `ResourceWriteFailed` として公開前に停止する。v1 やハッシュのない独自プロバイダーでは
+   長さのみを照合する。ハッシュは破損検出用で、manifest 自体の真正性は保証しない。
+4. 公開直前までのキャンセルは `OperationCanceledException` で停止する。
+   公開開始後はキャンセルで中断せず、素材を順に反映し、最後にプロジェクトを反映する。
+   置換にはバックアップ付きの `File.Replace` を使う。失敗時には公開済み出力を逆順に戻す。
+   一時ファイルの削除と復元ではファイル ID を再確認する。
 
-package 全体の transaction / rollback は今回の対象外である。途中失敗または
-キャンセル時は例外で停止し、すでに正常に展開されたファイルは残る可能性がある。
-キャンセルは `OperationCanceledException` として扱う。
+全ファイルを同時に切り替えるトランザクションではない。強制終了、電源断、復元時のアクセス拒否では
+一部の出力、空ディレクトリ、同じディレクトリ内の `.GUID.tmp` や `.GUID.bak` が残り得る。
+復元できなかったバックアップは自動削除しない。復旧時は残存ファイルを保全し、内容を照合する。
+確認から OS の移動処理までの競合や、同じファイル ID への外部からの直接編集を完全には防げない。
+第三者が同時に書き換えられない専用の展開先を使う。
 
 ## 今回の境界
 
