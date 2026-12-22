@@ -4,7 +4,7 @@
 
 `YmmpxV2Reader` は`YmmpxFormatDetector`がSupportedV2と判定したpackageだけを開き、descriptor、manifest、project、resource metadataをcommon `LoadedYmmpxPackage` と`YmmpxPackageSession`へ変換する。resource本体は`byte[]`保持せず、sessionのstream accessで読む。入力streamの所有権は呼び出し側に残る。
 
-Resolverは`ProjectResourceReference`を受けてFilePathだけを展開先に復元し、Extractorは準備済みprojectとresource streamsをdiskへ出力する。`LoadedYmmpxProject.PackagePath`は内部論理path、`OriginalFileName`は出力filenameであり、Resolverは後者を保持する。v1/v2とも同じResolver／Extractorを使い、format分岐を持ち込まない。metadataなしの旧v2 packageでは`project.ymmp`を出力名に使う。
+Resolverは`ProjectResourceReference`を受けて `FilePath` を展開先に復元し、対象の PSD 補助参照を同期する。Extractorは準備済みprojectとresource streamsをdiskへ出力する。`LoadedYmmpxProject.PackagePath`は内部論理path、`OriginalFileName`は出力filenameであり、Resolverは後者を保持する。v1/v2とも同じResolver／Extractorを使い、format分岐を持ち込まない。metadataなしの旧v2 packageでは`project.ymmp`を出力名に使う。
 
 ## 入力保護と整合性（R3）
 
@@ -22,12 +22,12 @@ Resolverは`ProjectResourceReference`を受けてFilePathだけを展開先に�
   生の読み出しストリームだけでは照合しない。共通 Extractor が展開時に照合する。
   詳しくは[展開の安全性](extraction-architecture.md#出力安全性)を参照。
 
-### v1.1.0 の PSD 修正との差分
+### v1.1.0 の PSD 互換処理（R4）
 
 v1.1.0 の `YmmpxProjectJson.ReplaceObjectFilePath` は、レイヤー情報があり、
 変換する PSD と同一の参照なら `EnableLayersFilePath` を同期し、キー欠落時は補う。
 別 PSD を指す既存値は維持する。v2 の R3 ではこの値を上書き防止に使う。
-Writer と Resolver が変換するのは従来どおり `FilePath` で、レイヤー参照の同期・補完は行わない。
+R4 で Writer と Resolver にも[同じ同期・補完条件](project-reference-resolution.md#psdとimagesequence)を適用した。
 
 ## Consumer Writer Options
 

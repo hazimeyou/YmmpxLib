@@ -56,6 +56,7 @@ public sealed class LegacyV1CompatibilityTests : IDisposable
         Assert.Equal("日本語プロジェクト.ymmp", session.Package.Project.OriginalFileName);
         Assert.Equal(5, resolution.ReplacedReferenceCount);
         Assert.Equal(Path.Combine(destination, "resources", "素材", "立ち絵.psd"), output["Psd"]!["FilePath"]!.GetValue<string>());
+        Assert.Equal(output["Psd"]!["FilePath"]!.GetValue<string>(), output["Psd"]!["EnableLayersFilePath"]!.GetValue<string>());
         Assert.Equal("face", output["Psd"]!["EnableLayers"]![0]!.GetValue<string>());
         Assert.Equal("顔/目", output["Psd"]!["EnableLayerPaths"]![0]!.GetValue<string>());
         Assert.True(output["Psd"]!["Unknown"]!.GetValue<bool>());

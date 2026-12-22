@@ -83,7 +83,7 @@ public static class YmmpxV2Writer
         Report(options, YmmpxV2WriteStage.ProcessingProject, 0, sources.Count);
         if (!options.IncludeProjectUiSettings) RemoveProjectUiSettings(root);
         var entries = await CreateEntriesAsync(sources, excluded, options, cancellationToken).ConfigureAwait(false);
-        ReplaceFilePaths(root, entries, projectDirectory);
+        ReplaceFilePaths(root, entries, projectDirectory, cancellationToken);
         var manifest = new PackageManifest(entries.Select(entry => entry.Manifest), new PackageManifestProject("project.ymmp", Path.GetFileName(projectPath)));
         var temporary = Path.Combine(Path.GetDirectoryName(outputPath)!, $".{Guid.NewGuid():N}.tmp");
         PackageOutputInputGuard? staged = null;
@@ -242,24 +242,16 @@ public static class YmmpxV2Writer
         return candidate;
     }
     private static ManifestResourceKind DetectKind(string path) => Path.GetExtension(path).ToLowerInvariant() switch { ".png" or ".jpg" or ".jpeg" => ManifestResourceKind.Image, ".wav" or ".mp3" => ManifestResourceKind.Audio, ".mp4" or ".avi" => ManifestResourceKind.Video, ".psd" => ManifestResourceKind.Psd, _ => ManifestResourceKind.File };
-    private static void ReplaceFilePaths(JsonNode node, IReadOnlyList<PackageEntry> entries, string projectDirectory)
+    private static void ReplaceFilePaths(JsonNode node, IReadOnlyList<PackageEntry> entries, string projectDirectory, CancellationToken token)
     {
         var map = entries.ToDictionary(entry => entry.SourcePath, entry => entry.PackagePath, ProjectResourceReferenceMapper.GetPathComparer());
-        Replace(node, map, projectDirectory);
-    }
-    private static void Replace(JsonNode? node, IReadOnlyDictionary<string,string> map, string projectDirectory)
-    {
-        if (node is JsonObject obj) foreach (var property in obj.ToList())
+        ProjectFilePathRewriter.Rewrite(node, reference =>
         {
-            if (property.Key.Equals("FilePath", StringComparison.OrdinalIgnoreCase) && property.Value is JsonValue value && value.TryGetValue<string>(out var reference))
-            {
-                var source = ResolveExisting(projectDirectory, reference);
-                if (source is not null && map.TryGetValue(source, out var packagePath)) obj[property.Key] = packagePath;
-            }
-            else Replace(property.Value, map, projectDirectory);
-        }
-        else if (node is JsonArray array) foreach (var child in array) Replace(child, map, projectDirectory);
+            var source = ResolveExisting(projectDirectory, reference);
+            return source is null ? null : map.GetValueOrDefault(source);
+        }, token);
     }
+
     private static async Task WriteTextAsync(ZipArchive archive, string path, string text, CancellationToken token)
     { var entry = archive.CreateEntry(path); await using var stream = entry.Open(); await using var writer = new StreamWriter(stream, new UTF8Encoding(false), 1024, false); await writer.WriteAsync(text.AsMemory(), token).ConfigureAwait(false); }
     private sealed record SourceReference(string SourcePath, List<string>? Frames);

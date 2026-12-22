@@ -31,7 +31,7 @@ link定義はv1 Extractorと同じ順で解釈する。
 - `LoadedYmmpxResource`: package path、ファイル名、Length、kind、sequence group
 - `LegacyResourceLink`: 元参照とpackage内resource path
 
-`SourceFormat`は`LegacyV1`であり、将来のV2Readerも同じ共通表現を返す予定である。
+`SourceFormat`は`LegacyV1`であり、YmmpxV2Reader も同じ共通表現を返す。
 Readerはresource内容を`byte[]`として保持せず、resourceを展開・書出し・FilePath変更もしない。
 入力Streamの所有権は呼び出し側にあり、Readerはdisposeしない。
 

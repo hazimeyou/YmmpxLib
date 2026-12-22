@@ -46,8 +46,8 @@ link定義だけの破損したv1風ZIPは`NotYmmpx`として安全停止する�
 
 ## Version Routing
 
-- descriptorなし・v1条件成立: `LegacyV1`、将来の`LegacyV1Reader`へroute。
-- descriptorのformat 2.0: `SupportedV2`、将来の`V2Reader`へroute。
+- descriptorなし・v1条件成立: `LegacyV1`、`LegacyV1Reader`へroute。
+- descriptorのformat 2.0: `SupportedV2`、`YmmpxV2Reader`へroute。
 - majorが2より大きい: `UnsupportedFutureVersion`。versionを返すがreader routeは持たない。
 - majorが2より小さいdescriptor形式: `UnsupportedMajorVersion`。
 - major=2かつminorが0より大きい: `UnsupportedMinorVersion`。
@@ -65,7 +65,7 @@ descriptorのmanifest pathには絶対パス、UNC、`..`を含むpath traversal
 
 ## 互換性
 
-v2はv1 packageを検出し、将来のv1 Readerへrouteできるようにする。v2 packageをv1が読むことは要求しない。
+v2はv1 packageを検出し、LegacyV1Reader へ振り分ける。v2 packageをv1が読むことは要求しない。
 将来旧Readerを削除する場合でも、Detectorは`LegacyV1`として認識を残せるため、利用側は適切な案内を表示できる。
 
 Pluginの同梱・管理、Plugin Portal、ニコニ・コモンズ等の外部素材はこのformat detectionの責務外である。

@@ -50,7 +50,7 @@ public static class ProjectResourceReferenceMapper
         OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
 }
 
-/// <summary>Resolves only JSON <c>FilePath</c> values to extracted package-resource paths.</summary>
+/// <summary>Resolves JSON <c>FilePath</c> references and synchronizes matching PSD layer paths.</summary>
 public static class YmmpxProjectReferenceResolver
 {
     /// <summary>Creates an immutable resolved project copy without changing the source project.</summary>
@@ -76,7 +76,8 @@ public static class YmmpxProjectReferenceResolver
             throw new YmmpxProjectResolutionException(YmmpxProjectResolutionError.InvalidProjectJson, "Project JSON is invalid.", exception);
         }
 
-        var replacedCount = ReplaceFilePaths(root, mappings, cancellationToken);
+        var replacedCount = ProjectFilePathRewriter.Rewrite(root,
+            path => mappings.GetValueOrDefault(ProjectResourceReferenceMapper.NormalizeReference(path)), cancellationToken);
         var resolvedText = root.ToJsonString(new JsonSerializerOptions
         {
             WriteIndented = false,
@@ -121,41 +122,6 @@ public static class YmmpxProjectReferenceResolver
         }
 
         return mappings;
-    }
-
-    private static int ReplaceFilePaths(JsonNode node, IReadOnlyDictionary<string, string> mappings, CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var count = 0;
-        if (node is JsonObject obj)
-        {
-            foreach (var property in obj.ToList())
-            {
-                if (property.Key.Equals("FilePath", StringComparison.OrdinalIgnoreCase) &&
-                    property.Value is JsonValue value &&
-                    value.TryGetValue<string>(out var path) &&
-                    !string.IsNullOrWhiteSpace(path) &&
-                    mappings.TryGetValue(ProjectResourceReferenceMapper.NormalizeReference(path), out var destination))
-                {
-                    obj[property.Key] = destination;
-                    count++;
-                }
-                else if (property.Value is not null)
-                {
-                    count += ReplaceFilePaths(property.Value, mappings, cancellationToken);
-                }
-            }
-        }
-        else if (node is JsonArray array)
-        {
-            foreach (var item in array)
-            {
-                if (item is not null)
-                    count += ReplaceFilePaths(item, mappings, cancellationToken);
-            }
-        }
-
-        return count;
     }
 }
 

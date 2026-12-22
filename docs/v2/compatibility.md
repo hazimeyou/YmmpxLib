@@ -1,6 +1,6 @@
 # YMMPX v2 Compatibility
 
-Recovery機能を追加する前に、現在のpackage互換性を自動テストで固定する。
+[v2.0.0 仕様案と残作業](specification-2.0.0.md)に対応するパッケージ互換性を自動テストで固定する。
 Compatibility Suiteはformatの内部実装を模倣せず、productionのDetector、Reader、Resolver、Extractor、Writerを入口から出口まで通す。
 
 ## Supported
@@ -25,7 +25,7 @@ v2 packageはZIP内部で`project.ymmp`を使う。manifestのProject Metadata�
 
 ## Compatibility boundaries
 
-Resolverが置換するのは対応する`FilePath`だけである。`null`、FilePath以外の同一文字列、未知property、PSDの`EnableLayers`、`EnableLayerPaths`、`$type`は保持する。ImageSequenceは代表FilePathを復元し、全frameとgroupを展開する。ImageItemをsequenceとして扱わない。
+Resolver は対応する `FilePath` と[条件を満たす PSD 補助参照](project-reference-resolution.md#psdとimagesequence)を同期する。`null`、無関係な同一文字列、未知property、PSDの`EnableLayers`、`EnableLayerPaths`、`$type`は保持する。ImageSequenceは代表FilePathを復元し、全frameとgroupを展開する。ImageItemをsequenceとして扱わない。
 
 Format 2.0 Writerの既定ではresource `OriginalPath`をmanifestへ保存しない。source PCのabsolute pathを通常packageのmetadataに含めない。`ExcludedResources`、`IncludeProjectUiSettings`、Progressを使って作成したpackageも同じReader/Resolver/Extractor経路を通る。
 
@@ -40,7 +40,7 @@ RecognizableとReadableは別である。将来、旧Readerを提供しなくな
 - v2 packageをv1 Readerで読むこと
 - future formatを現在のReaderで強制展開すること
 - YMM4 private API互換やPSD Timeline自動再リンク
-- Dependency Recovery、LocalResourceSearch統合、ResourceCache、自動FilePath変更
+- 検索候補の選択・適用、LocalResourceSearch と展開の自動統合、ResourceCache、自動FilePath変更
 - v1からv2へのmigration、複数project、v3 Reader/Writer
 
 YMM4 GUI上のPSD path変更時再認識問題は、このCore compatibilityの対象外である。

@@ -22,7 +22,7 @@ v2正式リリース前は変更可能だが、正式化後は互換性をテス
 - `fileName`: 元ファイル名。
 - `length`: バイト長。
 - `sha256`: 大文字16進64文字。`ResourceIdentity`と同じ検証規則を使用する。
-- `packagePath`: 将来のパッケージ内相対パス。
+- `packagePath`: パッケージ内相対パス。
 - `kind`: `File`、`Image`、`Audio`、`Video`、`Psd`、`ImageSequence`、`Plugin`、`Unknown`。
 - `groupId`: 任意。ImageSequenceの物理フレームを論理的に関連付ける。
 
