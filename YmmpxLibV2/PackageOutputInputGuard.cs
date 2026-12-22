@@ -42,6 +42,18 @@ internal sealed class PackageOutputInputGuard
         }
     }
 
+    // Compare by identity too: a hard link outside the data folder can still be a private document.
+    internal static Func<string, bool> CreateAliasMatcher(IEnumerable<string> paths)
+    {
+        var ids = new HashSet<FileIdentity>();
+        foreach (var path in paths)
+        {
+            EnsureNoLinks(path);
+            if (Identify(path) is { } id) ids.Add(id);
+        }
+        return path => ids.Count != 0 && Identify(path) is { } id && ids.Contains(id);
+    }
+
     internal bool Exists => originalOutput.HasValue;
 
     internal void RequireOriginal(string path)

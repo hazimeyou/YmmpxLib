@@ -16,6 +16,9 @@ public sealed record YmmpxV2WriteRequest(string ProjectPath, string OutputPath, 
 /// <summary>Controls optional behavior of <see cref="YmmpxV2Writer"/>.</summary>
 public sealed class YmmpxV2WriteOptions
 {
+    internal Func<string, bool>? ExcludePath { get; init; }
+    internal SharedDataStore? Store { get; init; }
+
     /// <summary>Gets resource paths excluded from the package. Paths are resolved relative to the project when not absolute.</summary>
     public IReadOnlyCollection<string> ExcludedResources { get; init; } = Array.Empty<string>();
 
@@ -62,8 +65,11 @@ public static class YmmpxV2Writer
         var projectPath = Path.GetFullPath(request.ProjectPath);
         var outputPath = Path.GetFullPath(request.OutputPath);
         var options = request.Options ?? new YmmpxV2WriteOptions();
-        if (!File.Exists(projectPath)) throw new FileNotFoundException("Project file was not found.", projectPath);
         cancellationToken.ThrowIfCancellationRequested();
+        var isPrivate = options.Store?.CreatePrivatePathCheck();
+        if (isPrivate?.Invoke(projectPath) == true || isPrivate?.Invoke(outputPath) == true)
+            throw new ArgumentException("The shared data directory cannot contain the input project or output archive.");
+        if (!File.Exists(projectPath)) throw new FileNotFoundException("Project file was not found.", projectPath);
         if (OperatingSystem.IsWindows())
             PackagePathValidator.ValidateWindowsOutput(outputPath);
         var guard = new PackageOutputInputGuard(outputPath);
@@ -77,6 +83,8 @@ public static class YmmpxV2Writer
         var sources = new List<SourceReference>();
         Collect(root, projectDirectory, sources, protectedPaths, cancellationToken);
         // Exclusion affects packaging only. Even a skipped sequence is still source data.
+        if (options.ExcludePath is { } exclude)
+            excluded.UnionWith(protectedPaths.Where(path => exclude(path) || isPrivate?.Invoke(path) == true));
         guard.Protect(protectedPaths.Concat(excluded));
         Report(options, YmmpxV2WriteStage.DiscoveringResources, 0, 0);
         sources.RemoveAll(item => excluded.Contains(item.SourcePath));

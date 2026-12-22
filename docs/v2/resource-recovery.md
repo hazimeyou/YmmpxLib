@@ -50,4 +50,7 @@ Plugin Dependency Recovery、Plugin Portal、GitHub Release、外部素材取得
 
 Recovery Candidateはruntime APIであり、YMMPX Format 2.0とmanifest schema 1を変更しない。既存の[Dependency Recovery Local Search](dependency-recovery-local-search.md)のsearch安全性と、[Compatibility](compatibility.md)のpackage互換性境界を維持する。
 
-次工程で検討するのは、Candidate ResultからSelection Resultを作ることである。Selection後のFilePath適用やResourceCacheコピーはさらに後段として分離する。
+R5 から [SharedSettings](shared-management.md) 経由で検索ルートと元パスの利用を明示できる。
+製品方針として候補の明示選択と再リンクも承認済み。次工程では候補と対象素材を結びつけた選択結果を作り、
+適用直前にサイズ・SHA-256 と対象の一致を再確認する。選択取消、候補の変更、競合時には書き込まない。
+適用は検索とは別の API でコピーに対して行う予定。R5 では選択・適用を実装していない。

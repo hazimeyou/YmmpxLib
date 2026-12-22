@@ -308,6 +308,30 @@ public sealed class DataSafetyTests : IDisposable
         Assert.Empty(Directory.GetFiles(root, "*.tmp"));
     }
 
+    [Fact]
+    public async Task SharedStoreExcludesCatalogHardLinks()
+    {
+        var store = new SharedDataStore(At("Data"));
+        await store.SaveCatalogAsync(new(Guid.Empty, [new(Guid.NewGuid(), "private", DependencyKind.Font)]), Token);
+        await LinkAsync(At("alias.json"), At("Data/dependencies.json"), false);
+        File.WriteAllText(At("source.ymmp"), """{"FilePath":"alias.json"}""");
+        await Write(options: store.CreateWriteOptions(new()));
+        using var archive = ZipFile.OpenRead(At("result.ymmpx"));
+        Assert.Equal(3, archive.Entries.Count);
+        Assert.Null(archive.GetEntry("resources/alias.json"));
+    }
+
+    [Fact]
+    public async Task SharedStoreRefusesJunctionAncestor()
+    {
+        Directory.CreateDirectory(At("outside"));
+        Directory.CreateDirectory(At("out"));
+        await LinkAsync(At("out/resources"), At("outside"), true);
+        var store = new SharedDataStore(At("out/resources/Data"));
+        await Assert.ThrowsAsync<IOException>(() => store.SaveSettingsAsync(new(Guid.Empty, new()), Token));
+        Assert.Empty(Directory.GetFileSystemEntries(At("outside")));
+    }
+
     private static async Task LinkAsync(string link, string target, bool directory)
     {
         if (OperatingSystem.IsWindows())
