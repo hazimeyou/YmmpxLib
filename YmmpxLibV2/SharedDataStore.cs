@@ -13,7 +13,7 @@ public sealed record SharedSnapshot<T>(Guid Revision, T Value);
 public sealed class SharedDataConflictException() : IOException("Shared data changed. Reload before saving.");
 
 /// <summary>Per-environment JSON storage. Use the same absolute local directory for all cooperating consumers.</summary>
-public sealed class SharedDataStore
+public sealed partial class SharedDataStore
 {
     private const int MaxBytes = 16 * 1024 * 1024;
     private readonly string directory;

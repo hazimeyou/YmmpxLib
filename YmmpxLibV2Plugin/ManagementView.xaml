@@ -1,0 +1,279 @@
+<UserControl x:Class="YmmpxLibV2.Plugin.ManagementView"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Background="#F2F5F8" Foreground="#172E44" FontFamily="Yu Gothic UI" FontSize="14"
+ Language="ja-JP" UseLayoutRounding="True" Loaded="OnLoaded">
+ <UserControl.Resources>
+  <SolidColorBrush x:Key="Ink" Color="#172E44"/>
+  <SolidColorBrush x:Key="Accent" Color="#006F68"/>
+  <Style TargetType="TextBlock">
+   <Setter Property="TextWrapping" Value="Wrap"/>
+  </Style>
+  <Style x:Key="Label" TargetType="TextBlock">
+   <Setter Property="Foreground" Value="#455F72"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Margin" Value="0,9,0,4"/>
+  </Style>
+  <Style x:Key="Heading" TargetType="TextBlock">
+   <Setter Property="FontWeight" Value="Bold"/>
+   <Setter Property="FontSize" Value="17"/>
+   <Setter Property="Margin" Value="0,0,0,8"/>
+  </Style>
+  <Style x:Key="Panel" TargetType="Border">
+   <Setter Property="Background" Value="White"/>
+   <Setter Property="Padding" Value="18"/>
+   <Setter Property="CornerRadius" Value="9"/>
+   <Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="BorderBrush" Value="#DCE5EB"/>
+  </Style>
+  <Style TargetType="Button">
+   <Setter Property="Background" Value="#E5EFF4"/>
+   <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+   <Setter Property="Padding" Value="13,6"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Cursor" Value="Hand"/>
+   <Setter Property="MinHeight" Value="32"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="Button">
+      <Border x:Name="Plate" CornerRadius="5" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+       <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center" RecognizesAccessKey="True"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Plate" Property="Opacity" Value=".78"/></Trigger>
+       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Plate" Property="Opacity" Value=".62"/></Trigger>
+       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Plate" Property="Opacity" Value=".47"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+  <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+   <Setter Property="Background" Value="{StaticResource Accent}"/>
+   <Setter Property="Foreground" Value="White"/>
+  </Style>
+  <Style TargetType="TextBox">
+   <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+   <Setter Property="Background" Value="White"/>
+   <Setter Property="BorderBrush" Value="#B3C6D3"/>
+   <Setter Property="Padding" Value="7,5"/>
+   <Setter Property="MinHeight" Value="32"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+  </Style>
+  <Style x:Key="Lines" TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
+   <Setter Property="AcceptsReturn" Value="True"/>
+   <Setter Property="VerticalContentAlignment" Value="Top"/>
+   <Setter Property="VerticalScrollBarVisibility" Value="Auto"/>
+   <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
+   <Setter Property="Height" Value="92"/>
+  </Style>
+  <Style TargetType="ComboBox">
+   <Setter Property="MinHeight" Value="32"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Padding" Value="8,3"/>
+  </Style>
+  <Style TargetType="CheckBox">
+   <Setter Property="Foreground" Value="{StaticResource Ink}"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/>
+   <Setter Property="Margin" Value="0,6,10,6"/>
+  </Style>
+  <Style TargetType="TabItem">
+   <Setter Property="Foreground" Value="#526A7A"/>
+   <Setter Property="FontSize" Value="15"/>
+   <Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Template">
+    <Setter.Value>
+     <ControlTemplate TargetType="TabItem">
+      <Border x:Name="Tab" BorderThickness="0,0,0,3" Padding="18,10" Background="Transparent">
+       <ContentPresenter ContentSource="Header"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsSelected" Value="True">
+        <Setter TargetName="Tab" Property="BorderBrush" Value="{StaticResource Accent}"/>
+        <Setter Property="Foreground" Value="{StaticResource Accent}"/>
+       </Trigger>
+       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Tab" Property="Background" Value="#DFEDEB"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </Setter.Value>
+   </Setter>
+  </Style>
+ </UserControl.Resources>
+ <DockPanel>
+  <Border DockPanel.Dock="Top" Background="#152F44" Padding="18,13">
+   <DockPanel>
+    <Button DockPanel.Dock="Right" x:Name="Reload" Click="ReloadClick" Content="再読み込み" Background="#304E63" Foreground="White"/>
+    <Border DockPanel.Dock="Left" Background="#71E1C6" CornerRadius="5" Padding="8,4" Margin="0,0,12,0" VerticalAlignment="Center">
+     <TextBlock Text="YMMPX   v2" FontFamily="Segoe UI" FontWeight="Bold" Foreground="#113648"/>
+    </Border>
+    <TextBlock Text="素材管理" Foreground="White" FontSize="20" FontWeight="Bold" VerticalAlignment="Center"/>
+   </DockPanel>
+  </Border>
+  <Border DockPanel.Dock="Bottom" Padding="18,10" Background="#E1EAF0">
+   <TextBlock x:Name="Status" Text="保存先を確認しています…" MaxHeight="110" AutomationProperties.LiveSetting="Polite"/>
+  </Border>
+  <ScrollViewer x:Name="Workspace" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+   <Grid Width="{Binding ViewportWidth, ElementName=Workspace}" MinWidth="708">
+   <TabControl x:Name="Tabs" Margin="14,4,14,14" Background="Transparent" BorderThickness="0" Padding="0,12,0,0" MinWidth="680">
+    <TabItem Header="素材台帳">
+     <Grid TextElement.Foreground="{StaticResource Ink}" TextElement.FontWeight="Normal" TextElement.FontSize="14" x:Name="CatalogPanel" MinHeight="260">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="2*" MinWidth="238"/><ColumnDefinition Width="12"/><ColumnDefinition Width="3*" MinWidth="418"/></Grid.ColumnDefinitions>
+      <Border Style="{StaticResource Panel}">
+       <DockPanel>
+        <DockPanel DockPanel.Dock="Top" Margin="0,0,0,12">
+         <Button DockPanel.Dock="Right" x:Name="NewItem" Click="NewClick" Content="＋ 新規登録" Style="{StaticResource Primary}"/>
+         <TextBlock x:Name="Count" VerticalAlignment="Center" FontSize="16" FontWeight="Bold"/>
+        </DockPanel>
+        <TextBlock DockPanel.Dock="Top" Text="名称・作者で検索" Style="{StaticResource Label}"/>
+        <TextBox DockPanel.Dock="Top" x:Name="Query" TextChanged="FilterChanged"/>
+        <ComboBox DockPanel.Dock="Top" x:Name="Filter" Margin="0,8,0,12" SelectionChanged="FilterChanged"/>
+        <ListBox x:Name="Entries" BorderThickness="0" Background="White" Foreground="{StaticResource Ink}"
+                 ScrollViewer.HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch" SelectionChanged="SelectEntry">
+         <ListBox.ItemContainerStyle>
+          <Style TargetType="ListBoxItem">
+           <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+           <Setter Property="Template">
+            <Setter.Value>
+             <ControlTemplate TargetType="ListBoxItem">
+              <Border x:Name="Cell" CornerRadius="5" Background="Transparent" BorderThickness="3,0,0,0" BorderBrush="Transparent">
+               <ContentPresenter/>
+              </Border>
+              <ControlTemplate.Triggers>
+               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Cell" Property="Background" Value="#F0F5F8"/></Trigger>
+               <Trigger Property="IsSelected" Value="True">
+                <Setter TargetName="Cell" Property="Background" Value="#E0F4EF"/>
+                <Setter TargetName="Cell" Property="BorderBrush" Value="{StaticResource Accent}"/>
+               </Trigger>
+              </ControlTemplate.Triggers>
+             </ControlTemplate>
+            </Setter.Value>
+           </Setter>
+          </Style>
+         </ListBox.ItemContainerStyle>
+         <ListBox.ItemTemplate>
+          <DataTemplate>
+           <Border Padding="8,9" BorderThickness="0,0,0,1" BorderBrush="#E3EBF1">
+            <StackPanel>
+             <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+             <TextBlock Text="{Binding Detail}" Margin="0,3,0,0" FontSize="13" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+           </Border>
+          </DataTemplate>
+         </ListBox.ItemTemplate>
+        </ListBox>
+       </DockPanel>
+      </Border>
+      <Border Grid.Column="2" Style="{StaticResource Panel}">
+       <DockPanel>
+        <DockPanel DockPanel.Dock="Bottom" Margin="0,14,0,0">
+         <Button DockPanel.Dock="Right" x:Name="SaveItem" Style="{StaticResource Primary}" Content="台帳に保存" Click="SaveItemClick"/>
+         <Button DockPanel.Dock="Left" x:Name="DeleteItem" Background="#FCE9E7" Foreground="#9B3636" Content="削除" Click="DeleteClick"/>
+         <TextBlock x:Name="Installed" VerticalAlignment="Center" Margin="10,0" Foreground="#526A7A"/>
+        </DockPanel>
+        <ScrollViewer VerticalScrollBarVisibility="Auto">
+         <StackPanel Margin="0,0,6,0">
+          <TextBlock x:Name="EditTitle" Style="{StaticResource Heading}"/>
+          <Grid>
+           <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+           <StackPanel Margin="0,0,10,0"><TextBlock Text="素材名（必須）" Style="{StaticResource Label}"/><TextBox x:Name="ItemName"/></StackPanel>
+           <StackPanel Grid.Column="1"><TextBlock Text="種別" Style="{StaticResource Label}"/><ComboBox x:Name="Kind" SelectionChanged="KindChanged"/></StackPanel>
+          </Grid>
+          <Grid>
+           <Grid.ColumnDefinitions><ColumnDefinition Width="3*"/><ColumnDefinition Width="2*"/></Grid.ColumnDefinitions>
+           <StackPanel Margin="0,0,10,0"><TextBlock Text="作者" Style="{StaticResource Label}"/><TextBox x:Name="Author"/></StackPanel>
+           <StackPanel Grid.Column="1"><TextBlock Text="バージョン" Style="{StaticResource Label}"/><TextBox x:Name="Version"/></StackPanel>
+          </Grid>
+          <TextBlock Text="配布元 URL" Style="{StaticResource Label}"/>
+          <DockPanel><Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="URL を開く" Click="PageClick"/><TextBox x:Name="Url" TextChanged="SourceChanged"/></DockPanel>
+          <TextBlock Text="ニコニ・コモンズ作品 ID" Style="{StaticResource Label}"/>
+          <DockPanel><Button DockPanel.Dock="Right" Margin="8,0,0,0" Content="作品を開く" Click="CommonsClick"/><TextBox x:Name="Commons" TextChanged="SourceChanged"/></DockPanel>
+          <TextBlock Text="ライセンス・再配布条件" Style="{StaticResource Label}"/>
+          <DockPanel><ComboBox DockPanel.Dock="Right" Margin="8,0,0,0" x:Name="Rights" MinWidth="128"/><TextBox x:Name="License"/></DockPanel>
+          <WrapPanel Margin="0,6,0,0"><CheckBox x:Name="MetadataChecked" Content="素材情報を確認済み"/><CheckBox x:Name="SourceChecked" Content="入手先を確認済み"/></WrapPanel>
+          <TextBlock Text="確認状態は利用者の記録です。利用許諾や公式性を保証しません。" Foreground="#526A7A" FontSize="12"/>
+          <DockPanel Margin="0,14,0,5">
+           <Button DockPanel.Dock="Right" Content="ファイルを選択" Click="HashClick"/>
+           <Button DockPanel.Dock="Right" Content="解除" Click="ClearHashClick" Margin="0,0,6,0"/>
+           <TextBlock x:Name="SizeLabel" VerticalAlignment="Center" FontWeight="SemiBold"/>
+          </DockPanel>
+          <TextBox x:Name="Digest" IsReadOnly="True" FontFamily="Consolas" FontSize="13" TextWrapping="Wrap" Background="#F3F7F9"/>
+         </StackPanel>
+        </ScrollViewer>
+       </DockPanel>
+      </Border>
+     </Grid>
+    </TabItem>
+    <TabItem Header="共通設定">
+     <DockPanel TextElement.Foreground="{StaticResource Ink}" TextElement.FontWeight="Normal" TextElement.FontSize="14" x:Name="SettingsPanel">
+      <Button DockPanel.Dock="Bottom" x:Name="SaveSettings" Click="SaveSettingsClick" Content="共通設定を保存" HorizontalAlignment="Right" Margin="0,12,0,0" Style="{StaticResource Primary}"/>
+      <ScrollViewer VerticalScrollBarVisibility="Auto">
+       <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="12"/><ColumnDefinition/></Grid.ColumnDefinitions>
+        <StackPanel>
+         <Border Style="{StaticResource Panel}">
+          <StackPanel>
+           <TextBlock Text="パッケージの既定値" Style="{StaticResource Heading}"/>
+           <CheckBox x:Name="IncludeFiles" Content="素材本体を同梱する"/>
+           <CheckBox x:Name="IncludeUi" Content="プロジェクトの UI 設定を同梱する"/>
+           <CheckBox x:Name="AllowLinks" Content="入手先リンクの出力を許可する"/>
+           <TextBlock Text="リンク出力には素材ごとの選択と、保存前の確認が別途必要です。" Foreground="#526A7A" Margin="0,4,0,0"/>
+          </StackPanel>
+         </Border>
+         <Border Style="{StaticResource Panel}" Margin="0,12,0,0">
+          <StackPanel>
+           <TextBlock Text="素材の検索範囲" Style="{StaticResource Heading}"/>
+           <CheckBox x:Name="Original" Content="元ファイルのパスも検索する"/>
+           <TextBlock Text="検索フォルダー（絶対パスを1行に1件）" Style="{StaticResource Label}"/>
+           <TextBox x:Name="Folders" Style="{StaticResource Lines}"/>
+           <Button Margin="0,8,0,0" HorizontalAlignment="Left" Content="＋ フォルダーを追加" Click="FolderClick"/>
+          </StackPanel>
+         </Border>
+        </StackPanel>
+        <Border Grid.Column="2" Style="{StaticResource Panel}" VerticalAlignment="Top">
+         <StackPanel>
+          <TextBlock Text="同梱から除外" Style="{StaticResource Heading}"/>
+          <TextBlock Text="ファイルの絶対パス、またはプロジェクトからの相対パスを1行に1件入力してください。" Foreground="#526A7A"/>
+          <TextBlock Text="ファイル" Style="{StaticResource Label}"/>
+          <TextBox x:Name="Excluded" Style="{StaticResource Lines}" Height="146"/>
+          <Button Margin="0,8,0,0" HorizontalAlignment="Left" Content="＋ ファイルを追加" Click="ExcludeClick"/>
+          <TextBlock Text="拡張子（例  .tmp  を1行に1件）" Style="{StaticResource Label}"/>
+          <TextBox x:Name="Extensions" Style="{StaticResource Lines}"/>
+         </StackPanel>
+        </Border>
+       </Grid>
+      </ScrollViewer>
+     </DockPanel>
+    </TabItem>
+    <TabItem Header="データ管理">
+     <ScrollViewer TextElement.Foreground="{StaticResource Ink}" TextElement.FontWeight="Normal" TextElement.FontSize="14" VerticalScrollBarVisibility="Auto">
+      <StackPanel>
+       <Border Style="{StaticResource Panel}">
+        <StackPanel>
+         <TextBlock Text="この環境の保存先" Style="{StaticResource Heading}"/>
+         <TextBox x:Name="Storage" IsReadOnly="True" TextWrapping="Wrap"/>
+         <TextBlock Text="更新前は YMM4 と関連ツールを終了し、Data フォルダー全体をプラグインの外にコピーしてください。" Foreground="#526A7A" Margin="0,10,0,0"/>
+        </StackPanel>
+       </Border>
+       <Border Style="{StaticResource Panel}" Margin="0,12">
+        <StackPanel>
+         <DockPanel><Button DockPanel.Dock="Right" Content="状態を確認" Click="InspectClick"/><TextBlock Text="ファイルの状態" Style="{StaticResource Heading}"/></DockPanel>
+         <DockPanel Margin="0,14,0,10"><Button DockPanel.Dock="Right" x:Name="RestoreSettings" Click="RestoreSettingsClick" Content="設定を復旧"/><TextBlock x:Name="SettingsState" VerticalAlignment="Center"/></DockPanel>
+         <DockPanel><Button DockPanel.Dock="Right" x:Name="RestoreCatalog" Click="RestoreCatalogClick" Content="台帳を復旧"/><TextBlock x:Name="CatalogState" VerticalAlignment="Center"/></DockPanel>
+        </StackPanel>
+       </Border>
+       <Border Style="{StaticResource Panel}">
+        <StackPanel>
+         <TextBlock Text="復旧の手順" Style="{StaticResource Heading}"/>
+         <TextBlock Text="1.  操作を止め、Data 全体を別の場所にコピーします。"/>
+         <TextBlock Margin="0,9" Text="2.  本体が破損している場合は終了後に該当ファイルを退避します。正常な .bak は残してください。両方とも破損している場合は外部バックアップを使用します。"/>
+         <TextBlock Text="3.  本体がなく、バックアップが正常な場合のみ復旧できます。復旧後は再読み込みしてください。既存ファイルは上書きしません。"/>
+        </StackPanel>
+       </Border>
+      </StackPanel>
+     </ScrollViewer>
+    </TabItem>
+   </TabControl>
+   </Grid>
+  </ScrollViewer>
+ </DockPanel>
+</UserControl>

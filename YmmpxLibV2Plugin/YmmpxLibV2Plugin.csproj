@@ -1,6 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <TargetFramework>net10.0-windows10.0.19041.0</TargetFramework>
+    <TargetFramework Condition="'$(YmmpxSdk11)' != ''">net11.0-windows10.0.19041.0</TargetFramework>
+    <SdkDirectory Condition="'$(YmmpxSdk11)' == ''">$(MSBuildThisFileDirectory)..\libs\YMM4</SdkDirectory>
+    <SdkDirectory Condition="'$(YmmpxSdk11)' != ''">$(YmmpxSdk11)</SdkDirectory>
+    <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
     <AssemblyName>YmmpxLibV2Plugin</AssemblyName>
@@ -12,9 +16,9 @@
     <ProjectReference Include="..\YmmpxLibV2\YmmpxLibV2.csproj" />
   </ItemGroup>
 
-  <ItemGroup Condition="Exists('..\libs\YMM4\YukkuriMovieMaker.Plugin.dll')">
+  <ItemGroup>
     <Reference Include="YukkuriMovieMaker.Plugin">
-      <HintPath>..\libs\YMM4\YukkuriMovieMaker.Plugin.dll</HintPath>
+      <HintPath>$(SdkDirectory)\YukkuriMovieMaker.Plugin.dll</HintPath>
       <Private>false</Private>
       <ExternallyResolved>true</ExternallyResolved>
     </Reference>

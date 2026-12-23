@@ -273,16 +273,23 @@ internal sealed record SourceDocument(int SchemaVersion, IReadOnlyList<SourceLin
         if (commons != (link.CommonsId is not null) || (!commons && link.Url is null))
             throw new InvalidDataException("Missing or incompatible provider fields.");
         if (link.Url is not { } url) return;
+        ValidatePublicUrl(url);
         var uri = new Uri(url);
+        if ((link.Provider == SourceProvider.GitHubRelease &&
+                (uri.Host != "github.com" || !Regex.IsMatch(uri.AbsolutePath, @"^/[^/]+/[^/]+/releases(?:/|$)"))) ||
+            (commons && url != $"https://commons.nicovideo.jp/works/{link.CommonsId}"))
+            throw new InvalidDataException("Unsupported public source URL.");
+    }
+
+    internal static void ValidatePublicUrl(string url)
+    {
+        var uri = new Uri(url, UriKind.Absolute);
         if (!Regex.IsMatch(url, @"\Ahttps://[A-Za-z0-9.-]+(?:/[A-Za-z0-9._~+/-]*)?\z") ||
             uri.HostNameType != UriHostNameType.Dns || !uri.Host.Contains('.') || uri.IsLoopback ||
             uri.Host.EndsWith('.') || uri.Host.EndsWith(".local") || uri.Host.EndsWith(".localhost") ||
             uri.Host.EndsWith(".internal") || uri.Host.Split('.').Any(label => label.Length is 0 or > 63 || label.StartsWith('-') || label.EndsWith('-')) ||
             url.Contains("/./") || url.Contains("/../") || url.EndsWith("/..") || url.EndsWith("/.") ||
-            Regex.IsMatch(url, @"(?i)(?:/|\.|-|_)(token|secret|password|api[-_]?key|access[-_]?token|auth|credentials)(?:/|\.|-|_|$)|gh[pousr]_|github_pat_") ||
-            (link.Provider == SourceProvider.GitHubRelease &&
-                (uri.Host != "github.com" || !Regex.IsMatch(uri.AbsolutePath, @"^/[^/]+/[^/]+/releases(?:/|$)"))) ||
-            (commons && url != $"https://commons.nicovideo.jp/works/{link.CommonsId}"))
+            Regex.IsMatch(url, @"(?i)(?:/|\.|-|_)(token|secret|password|api[-_]?key|access[-_]?token|auth|credentials)(?:/|\.|-|_|$)|gh[pousr]_|github_pat_"))
             throw new InvalidDataException("Unsupported public source URL.");
     }
 }

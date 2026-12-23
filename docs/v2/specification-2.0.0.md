@@ -1,6 +1,6 @@
 # YMMPX v2.0.0 完成仕様案
 
-2026-12-23 R7。R5 の共通設定・素材台帳を再利用し、R4 `ab81fa2` の形式・PSD 互換処理と R3 のデータ保全を維持する。
+2026-12-23 R8。R5 の共通設定・素材台帳を再利用し、R4 `ab81fa2` の形式・PSD 互換処理と R3 のデータ保全を維持する。
 
 **承認済みの製品方針**　YMMPX v2 は素材、外部依存関係、再リンクの共通管理基盤とする。
 Core は YMM4 非依存。Plugin は公開 API を用いて環境単位の共通設定と素材管理を提供する。
@@ -17,7 +17,7 @@ R5 は Core 基盤と仕様の段階であり、全機能の出荷判定では�
 | [検出と同梱](v2-reader-writer.md) | JSON を再帰走査し、存在するローカルの FilePath を収集。画像・音声・動画・PSD・一般ファイルを扱い、同じパスは共用、同名別素材は連番で区別。VideoItem の番号付き PNG 群をまとめ、除外時はグループを分割しない。UI 設定の保持は既定で有効 | 実装・テスト済み。未解決・除外参照は元の値が残り得る |
 | [復元](project-reference-resolution.md) | パッケージの対応表を使い、展開先を指すプロジェクトのコピーを作る。曖昧な対応を拒否し、ファイル名だけで推定しない。PSD は v1.1.0 相当の補助参照同期を行う | JSON とファイル展開は確認済み。実 PSD の描画・再保存は未検証 |
 | [候補検索](resource-recovery.md) | 呼び出し側が渡す素材情報、明示ルート、指定済みの元パスを使う。長さで絞り SHA-256 で判定。改名可。0件・1件・複数件・部分失敗を報告。Plugin は対象外 | 読み取り専用 API と一括検索を実装済み |
-| [共通管理](shared-management.md) | 環境ごとに同梱・除外・検索・プライバシー設定と依存先台帳を提供 | Core の保存・競合検出・Writer と検索への明示適用を実装。Plugin からの保存先供給と UI は未実装 |
+| [共通管理](shared-management.md) | 環境ごとに同梱・除外・検索・プライバシー設定と依存先台帳を提供 | [R8 管理ツール](management-plugin.md) を実装。隔離 WPF 試験済み。実機での保存先・操作は未検証 |
 | 再リンク | 利用者が候補を選択し、適用直前に再検証。元データを保全したコピーへ反映 | [Core 実装・合成試験済み](resource-recovery-plan.md)。UI・実機検証は残作業 |
 | [入手先リンク](source-links.md) | 本体・リンクのみ・対象外の3方式。未同梱と展開済みを区別 | Core 出力・読込と R6 への接続を実装。UI と導入状態確認は未実装 |
 | [データ保全](extraction-architecture.md) | 入力衝突・危険な ZIP パス・ジャンクションを拒否。既定は上書き禁止。全素材の検証後に公開し、プロジェクトは最後。置換失敗時は逆順に復元を試みる | R3 回帰テスト済み。下記の保証限界あり |
@@ -38,7 +38,7 @@ R5 は Core 基盤と仕様の段階であり、全機能の出荷判定では�
 4. [共通設定と台帳](shared-management.md)は環境別の絶対パスで `SharedDataStore` を生成する。読み込んだ設定は `CreateWriteOptions` と `SharedSettings.FindCandidatesAsync` から明示適用する。
 5. 独立した検索は `ResourceRecoveryService.FindCandidatesAsync` または `LocalResourceSearch.FindMatchesAsync` を使う。候補が1件でも自動採用しない。
 
-Core は `YmmpxLibV2`（net10.0）。YMM4 と v1 のランタイム依存はない。`YmmpxLibV2Plugin`（net10.0-windows10.0.19041.0）は Core と YMM4 SDK を参照し、`YmmpxRuntime` に `IYmmBridge` を登録する。Bridge に Timeline 操作 API はない。v1 のソース・バイナリ互換は要求しない。
+Core は `YmmpxLibV2`（net10.0）。YMM4 と v1 のランタイム依存はない。`YmmpxLibV2Plugin`（既存 SDK は net10.0-windows10.0.19041.0、Lite 4.58 用は net11.0-windows10.0.19041.0）は Core と YMM4 SDK を参照し、`YmmpxRuntime` に `IYmmBridge` を登録する。Bridge に Timeline 操作 API はない。v1 のソース・バイナリ互換は要求しない。
 
 [依存関係の検証](../investigations/v2-optional-consumer-r1.md)では、通常参照と NoInlining の呼び出し境界で欠損を捕捉できた。YMM4 内の兄弟フォルダー探索は未確認。既存 Consumer の独自解決を外す判断は実機確認後とする。[別プロセスの Unpacker](https://github.com/hazimeyou/YMMResourcePackager/commit/c7829c95f70e2be78289f05a442064e00c83b0a7) は Core を単一 EXE に同梱するため、外部 Core と別に更新が必要。
 
@@ -66,7 +66,7 @@ Core は `YmmpxLibV2`（net10.0）。YMM4 と v1 のランタイム依存はな�
 | 3 | 隔離 YMM4 で未導入・導入・非互換、v1 共存、複数 Consumer を確認 | 起動ログ、案内表示、共有 DLL のロード記録 | 4–8 |
 | 4 | PSD と代表素材の実プロジェクト互換試験 | 移動前後の表示、選択レイヤー、再保存・再読込の比較 | 3–6 |
 | 5 | 回帰試験と導入・更新・復旧手順の確定 | クリーン環境での結果、既知制約、配布前レビュー | 3–5 |
-| 8 | Plugin の環境別管理、Consumer 連携、YMM4 公開 API の検証 | 別環境分離、設定反映、通常参照での動作記録 | 8–16 |
-| | **R7 更新後の小計** | **本格 UI と環境構築を除く** | **25–48** |
+| 8 | 管理ツールと Consumer 連携の実機受入、YMM4 公開 API の検証 | 別環境分離、設定反映、通常参照での動作記録 | 8–16 |
+| | **R7 時点の小計（R8 後の再見積もり前）** | **本格 UI と環境構築を除く** | **25–48** |
 
-R6 の見積もりから工程 7（リンク保存形式と Core の読み書き、8–16 人時）を除いた暫定値。工程番号は識別用で、最終試験は全実装後に行う。設定・台帳・選択 UI は別見積もり。追加する場合は NuGet 公開準備 3–6 人時、v2 CLI 6–12 人時。複数プロジェクト、外部取得、Plugin 復旧、キャッシュ統合、次期形式は将来候補で、初版の見積もりに含めない。
+R6 の見積もりから工程 7（リンク保存形式と Core の読み書き、8–16 人時）を除いた暫定値。工程番号は識別用で、最終試験は全実装後に行う。設定・台帳 UI は R8 で実装済み。候補選択 UI は別見積もり。追加する場合は NuGet 公開準備 3–6 人時、v2 CLI 6–12 人時。複数プロジェクト、外部取得、Plugin 復旧、キャッシュ統合、次期形式は将来候補で、初版の見積もりに含めない。

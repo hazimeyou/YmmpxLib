@@ -49,6 +49,18 @@ public sealed record DependencyInfo(
     InformationStatus MetadataStatus = InformationStatus.Unverified,
     InformationStatus SourceStatus = InformationStatus.Unverified)
 {
+    /// <summary>Validates an explicitly chosen URL or Commons work ID without opening or contacting the site.</summary>
+    public Uri GetSourcePage(bool useCommons)
+    {
+        Validate();
+        var url = useCommons
+            ? CommonsId is null ? null : $"https://commons.nicovideo.jp/works/{CommonsId}"
+            : SourceUrl;
+        if (url is null) throw new InvalidOperationException("No source page selected.");
+        SourceDocument.ValidatePublicUrl(url);
+        return new Uri(url, UriKind.Absolute);
+    }
+
     internal void Validate()
     {
         if (Id == Guid.Empty || string.IsNullOrWhiteSpace(Name) || !Enum.IsDefined(Kind) ||

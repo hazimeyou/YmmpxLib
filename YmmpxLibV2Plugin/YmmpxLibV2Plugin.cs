@@ -6,7 +6,7 @@ namespace YmmpxLibV2.Plugin;
 /// Registers the v2 YMM4 bridge when YMM4 loads this plugin.
 /// </summary>
 [PluginDetails(AuthorName = "hazimeyou", ContentId = "YmmpxLibV2")]
-public sealed class YmmpxLibV2Plugin : IPlugin
+public sealed class YmmpxLibV2Plugin : IToolPlugin
 {
     private static readonly Ymm4Bridge Bridge = new();
 
@@ -15,7 +15,9 @@ public sealed class YmmpxLibV2Plugin : IPlugin
         YmmpxRuntime.RegisterYmmBridge(Bridge);
     }
 
-    public string Name => "YmmpxLib v2 Integration";
+    public string Name => "YMMPX v2 素材管理";
+    public Type ViewModelType => typeof(ManagementViewModel);
+    public Type ViewType => typeof(ManagementView);
 
     private sealed class Ymm4Bridge : IYmmBridge
     {

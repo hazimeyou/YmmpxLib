@@ -3,6 +3,8 @@
 対象は `YmmpxLibV2`（net10.0）。設定・台帳の schema 1 は YMMPX の manifest schema とは別に管理する。
 YMM4 のパス検出、設定画面、ネットワーク通信は行わない。
 
+R8 の [共通管理ツールと Consumer 使用例](management-plugin.md) では、このストアを通常参照し、ファイル状態の検査と本体消失時の明示復旧を提供する。
+
 ## 保存先と責務
 
 Plugin が公開 API から得た環境ごとのルートを基に、原則として
@@ -98,4 +100,4 @@ var saved = await store.SaveCatalogAsync(catalog with { Value = [..catalog.Value
 - Windows、SDK 11.0.101、.NET 10.0.16、隔離した一時ディレクトリを使用。Release / Debug で各 v1 48件、v2 191件が成功。追加26件は `SharedManagementTests` と `DataSafetyTests` に収録した。
 - 別途、検証用 EXE を6プロセス同時に起動し、各10件を別 ID で台帳へ追加した。競合時は再読込して追加し直した。最終実装で2回とも7件の競合を検出し、各回60件の一意な記録を確認した。
 - 各回、約10 MBのテスト項目を保存する子プロセスを本体用一時ファイルの作成中に停止した。再起動後は直前のリビジョン・60件の内容が一致し、追って保存できた。未完成の一時ファイルは各1件残った。電源断や置換命令の途中を検証した結果ではない。
-- 実機 YMM4 とユーザーデータは対象外。実装の利用には Plugin / Consumer からの明示的な接続が必要。
+- 実機 YMM4 とユーザーデータは対象外。R8 で管理 Plugin から接続済み。利用側は引き続き明示的に接続する。
