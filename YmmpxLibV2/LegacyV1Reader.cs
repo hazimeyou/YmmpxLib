@@ -364,6 +364,9 @@ public sealed record LoadedYmmpxPackage(
     IReadOnlyList<LoadedYmmpxResource> Resources,
     IReadOnlyList<LegacyResourceLink> Links)
 {
+    /// <summary>Optional v2 link-only information, independent of the bundled resources.</summary>
+    public PackageSources Sources { get; init; } = PackageSources.Empty;
+
     /// <summary>Gets format-independent references supplied directly by a reader when available.</summary>
     public IReadOnlyList<ProjectResourceReference> ProjectReferences { get; init; } = Array.Empty<ProjectResourceReference>();
 }

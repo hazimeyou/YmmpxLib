@@ -63,6 +63,6 @@ load時には以下を検証する。
 v1の`links.json`、package format、productionコードは変更しない。v2 manifestはCoreのみの責務であり、
 YMM4型やReflectionに依存しない。
 
-manifest resource からのローカル候補検索は実装済み。[明示選択と再リンク](resource-recovery-plan.md)は別 API で提供する。[入手先一覧案](source-links.md) は本体の manifest と分離する。
+manifest resource からのローカル候補検索は実装済み。[明示選択と再リンク](resource-recovery-plan.md)は別 API で提供する。[入手先一覧](source-links.md) は本体の manifest と分離する。
 Plugin Portal、GitHub Releases、素材配布ページのprovider情報・自動取得は、このschema versionでは
 実装しない。

@@ -56,10 +56,15 @@ public sealed record YmmpxV2WriteProgress(YmmpxV2WriteStage Stage, int Current, 
 }
 
 /// <summary>Creates YMMPX Format 2.0 packages without modifying the source project.</summary>
-public static class YmmpxV2Writer
+public static partial class YmmpxV2Writer
 {
     /// <summary>Creates a v2 package containing the project, descriptor, manifest, and referenced local resources.</summary>
-    public static async Task WriteAsync(YmmpxV2WriteRequest request, CancellationToken cancellationToken = default)
+    public static Task WriteAsync(YmmpxV2WriteRequest request, CancellationToken cancellationToken = default) =>
+        WriteCoreAsync(request, null, cancellationToken);
+
+    private static readonly JsonSerializerOptions ProjectJson = new() { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping };
+
+    private static async Task WriteCoreAsync(YmmpxV2WriteRequest request, Export? export, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(request);
         var projectPath = Path.GetFullPath(request.ProjectPath);
@@ -76,7 +81,7 @@ public static class YmmpxV2Writer
         if (guard.Exists && !request.Overwrite) throw new IOException($"Output already exists: {outputPath}");
         var projectDirectory = Path.GetDirectoryName(projectPath)!;
         var raw = await File.ReadAllTextAsync(projectPath, cancellationToken).ConfigureAwait(false);
-        var root = JsonNode.Parse(raw) ?? throw new InvalidDataException("Project JSON is empty.");
+        var root = JsonNode.Parse(raw, documentOptions: new() { AllowDuplicateProperties = export is null }) ?? throw new InvalidDataException("Project JSON is empty.");
 
         var excluded = NormalizeExcluded(options.ExcludedResources, projectDirectory);
         var protectedPaths = new HashSet<string>(StringComparer.Ordinal) { projectPath };
@@ -87,12 +92,18 @@ public static class YmmpxV2Writer
             excluded.UnionWith(protectedPaths.Where(path => exclude(path) || isPrivate?.Invoke(path) == true));
         guard.Protect(protectedPaths.Concat(excluded));
         Report(options, YmmpxV2WriteStage.DiscoveringResources, 0, 0);
+        if (export is not null)
+        {
+            if (!options.IncludeProjectUiSettings) RemoveProjectUiSettings(root);
+            await export.PrepareAsync(root, projectDirectory, sources, excluded, isPrivate, cancellationToken).ConfigureAwait(false);
+        }
         sources.RemoveAll(item => excluded.Contains(item.SourcePath));
         Report(options, YmmpxV2WriteStage.ProcessingProject, 0, sources.Count);
         if (!options.IncludeProjectUiSettings) RemoveProjectUiSettings(root);
         var entries = await CreateEntriesAsync(sources, excluded, options, cancellationToken).ConfigureAwait(false);
-        ReplaceFilePaths(root, entries, projectDirectory, cancellationToken);
+        if (export is null) ReplaceFilePaths(root, entries, projectDirectory, cancellationToken);
         var manifest = new PackageManifest(entries.Select(entry => entry.Manifest), new PackageManifestProject("project.ymmp", Path.GetFileName(projectPath)));
+        var sidecar = export?.Finish(root, entries, manifest, cancellationToken);
         var temporary = Path.Combine(Path.GetDirectoryName(outputPath)!, $".{Guid.NewGuid():N}.tmp");
         PackageOutputInputGuard? staged = null;
         try
@@ -107,7 +118,9 @@ public static class YmmpxV2Writer
                     await WriteTextAsync(archive, YmmpxFormatDescriptor.FileName,
                         YmmpxFormatDescriptorSerializer.Serialize(new YmmpxFormatDescriptor(2, 0, PackageManifest.FileName)), cancellationToken).ConfigureAwait(false);
                     await WriteTextAsync(archive, PackageManifest.FileName, PackageManifestSerializer.Serialize(manifest), cancellationToken).ConfigureAwait(false);
-                    await WriteTextAsync(archive, "project.ymmp", root.ToJsonString(new JsonSerializerOptions { Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping }), cancellationToken).ConfigureAwait(false);
+                    await WriteTextAsync(archive, "project.ymmp", root.ToJsonString(ProjectJson), cancellationToken).ConfigureAwait(false);
+                    if (sidecar is not null)
+                        await WriteTextAsync(archive, SourceDocument.Entry, sidecar, cancellationToken).ConfigureAwait(false);
                     var current = 0;
                     foreach (var entry in entries.OrderBy(entry => entry.PackagePath, StringComparer.Ordinal))
                     {
@@ -296,8 +309,9 @@ public static class YmmpxV2Reader
             {
                 OriginalFileName = manifest.Project?.OriginalFileName ?? Path.GetFileName(projectEntry.FullName)
             };
+            var sources = await SourceReader.ReadAsync(entries, manifest, project, cancellationToken).ConfigureAwait(false);
             var loaded = new LoadedYmmpxPackage(LoadedYmmpxSourceFormat.V2, loadedProject, manifest.Resources.Select(resource => new LoadedYmmpxResource(resource.PackagePath, resource.FileName, resource.Length, resource.Kind, resource.GroupId) { Sha256 = resource.Sha256 }).ToArray(), [])
-            { ProjectReferences = manifest.Resources.Select(resource => new ProjectResourceReference(resource.PackagePath, resource.PackagePath)).ToArray() };
+            { Sources = sources, ProjectReferences = manifest.Resources.Select(resource => new ProjectResourceReference(resource.PackagePath, resource.PackagePath)).ToArray() };
             var session = new YmmpxPackageSession(loaded, archive, entries, package); archive = null; return session;
         }
         finally { archive?.Dispose(); }

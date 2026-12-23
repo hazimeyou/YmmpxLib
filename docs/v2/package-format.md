@@ -1,12 +1,13 @@
 # YMMPX Format 2.0
 
-Format 2.0 packageは次のentryを持つ。
+Format 2.0 packageは次のentryを持つ。[入手先一覧](source-links.md) は LinkOnly がある場合のみ格納し、本体の manifest や展開対象には加えない。
 
 ```text
 _ymmpx.json
 manifest.v2.json
 project.ymmp
 resources/...
+sources.v1.json (optional)
 ```
 
 `_ymmpx.json` は既存の `YmmpxFormatDescriptorSerializer` により生成され、`format: ymmpx`、Format 2.0、`manifest.v2.json` を示す。manifest schema versionは1であり、library versionとは独立している。

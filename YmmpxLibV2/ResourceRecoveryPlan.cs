@@ -41,6 +41,8 @@ public sealed class ResourceRecoveryPlan
         for (var i = 0; i < items.Length; i++)
         {
             var choice = items[i] ?? throw new ArgumentException("A selection is missing.");
+            if (choice.Search.SourceProject is { } snapshot && snapshot != project.Content)
+                throw new InvalidDataException("Source recovery requires the project used during search.");
             if (!indexes.TryAdd(Key(choice.Search.OriginalReference), i))
                 throw new ArgumentException("A project reference was selected more than once.");
             var resource = choice.Candidates[0].Resource;

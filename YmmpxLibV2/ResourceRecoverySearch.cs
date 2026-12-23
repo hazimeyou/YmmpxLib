@@ -82,7 +82,9 @@ public sealed class ResourceRecoverySearch
                 ? ManifestResourceKind.Psd : ManifestResourceKind.File);
     }
 
-    private static async Task<ResourceRecoverySearch> SearchAsync(SharedSettings settings, string reference,
+    internal string? SourceProject { get; set; }
+
+    internal static async Task<ResourceRecoverySearch> SearchAsync(SharedSettings settings, string reference,
         PackageManifestResource[] resources, int representative, Guid? id, CancellationToken token)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(reference);

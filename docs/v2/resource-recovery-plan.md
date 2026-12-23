@@ -43,8 +43,8 @@ var choices = new[] { searches[0].Select(chosenPsd), searches[1].Select(chosenWa
 var batch = ResourceRecoveryPlan.Create(project, choices, token);
 ```
 
-`portrait` と `voice` は R5 の `DependencyInfo`。将来の外部リンクも、呼び出し側で確認した
-対象とサイズ・SHA-256 があれば、この入口を利用できる。台帳 ID は `DependencyId` に残り、
+`portrait` と `voice` は R5 の `DependencyInfo`。R7 の[入手先一覧](source-links.md)からは PackageSources.FindAsync を使う。
+プロジェクト上の対応とサイズ・SHA-256 を検証し、同じ選択・適用処理に接続する。台帳 ID は `DependencyId` に残り、
 `catalog/<id>` は検索時の対応キーだけに使う。ZIP や manifest に架空の素材を追加しない。
 Plugin・Font は対象外。ハッシュかサイズが不明なら検索前に拒否する。ハッシュのない旧 v1 素材も
 別途信頼できる情報が必要であり、名前や入手先 URL からの推定では復元しない。

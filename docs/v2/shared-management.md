@@ -33,7 +33,7 @@ Plugin が公開 API から得た環境ごとのルートを基に、原則と�
 | ExcludedExtensions | 空 | .wav 等、先頭ドットと英数字・ハイフン・下線。大小文字を区別しない |
 | SearchFolders | 空 | 明示した絶対パスだけを検索ルートに使う。存在確認は検索時 |
 | CheckOriginalPath | false | true の場合だけ元パスも検索に渡す。指定したルート内に元ファイルがあれば false でも検索対象 |
-| AllowSourceLinks | false | リンク選択を許可する将来の出力方針。true だけで書き出さない |
+| AllowSourceLinks | false | R7 のリンク選択を許可する設定。true だけで書き出さない |
 
 除外は両ルールの和集合。PNG 連番は従来のグループ単位で処理する。
 `CreateWriteOptions` 経由では Data 配下のファイルと、作成開始時に直下にあるファイルの別名も除外し、
@@ -73,7 +73,7 @@ var saved = await store.SaveCatalogAsync(catalog with { Value = [..catalog.Value
   未確認で保存してから再確認する。URL と作品 ID が両方あるときは組全体を確認対象とする。
 - `Redistribution` は Unknown、ReportedAllowed、ReportedProhibited。後二者では条件・根拠の記入が必要。
   記録から同梱可能とは自動判定しない。Writer は台帳を自動照合しないため、利用者が出力対象を確認する。
-- 全体はローカル専用。リンク出力の[仕様案](source-links.md)で扱う情報は個別に選ぶ。
+- 全体はローカル専用。リンク出力の[仕様](source-links.md)で扱う情報は個別に選ぶ。
 
 ## 同時更新と復旧
 
