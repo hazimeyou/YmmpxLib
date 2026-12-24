@@ -45,6 +45,7 @@ internal static class Program
         var root = Directory.CreateTempSubdirectory("Ymmpx-WPF-").FullName;
         Console.WriteLine(root);
         var directory = Path.Combine(root, "user", "plugin");
+        Check(await OptionalConsumer.ReadAsync(directory) == "検索先 0 件、台帳 0 件", "Consumer store");
         var data = ManagementViewModel.DataPath(directory);
         var store = new SharedDataStore(data);
         bool confirm = false;
@@ -174,7 +175,7 @@ internal static class Program
         view.ItemName.Text = "競合";
         await Click(view.SaveItem);
         Check(view.Status.Text.Contains("他の操作") && (await store.LoadCatalogAsync()).Value.Count == 3, "stale edit rejected");
-        var pluginPath = Path.GetDirectoryName(data)!;
+        var pluginPath = Path.Combine(directory, "YmmpxLibPlugin");
         var before = Directory.GetFiles(data).ToDictionary(p => p, File.ReadAllBytes);
         foreach (var dll in new[] { "YmmpxLibV2.dll", "YmmpxLibV2Plugin.dll" })
         {

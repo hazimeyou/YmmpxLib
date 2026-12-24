@@ -1,6 +1,6 @@
 # YMMPX v2.0.0 完成仕様案
 
-2026-12-25 R9。[Consumer 連携](consumer-handoff.md) を追加。R5 の共通設定・素材台帳を再利用し、R4 `ab81fa2` の形式・PSD 互換処理と R3 のデータ保全を維持する。
+2026-12-25 R10。[統合 API](unified-api.md) と [統合配布](distribution-r10.md) を採用。R9 の[Consumer 連携](consumer-handoff.md) を追加。R5 の共通設定・素材台帳を再利用し、R4 `ab81fa2` の形式・PSD 互換処理と R3 のデータ保全を維持する。
 
 **承認済みの製品方針**　YMMPX v2 は素材、外部依存関係、再リンクの共通管理基盤とする。
 Core は YMM4 非依存。Plugin は公開 API を用いて環境単位の共通設定と素材管理を提供する。
@@ -32,13 +32,15 @@ R5 は Core 基盤と仕様の段階であり、全機能の出荷判定では�
 
 ## 公開 API と依存関係
 
+基本操作は `Ymmpx.PackAsync`、`DetectAsync`、`InspectAsync`、`ExtractAsync`、`OpenStore` に集約する。以下は詳細操作用。
+
 1. 作成は `YmmpxV2Writer.WriteAsync` と `YmmpxV2WriteOptions` を使う。
 2. `YmmpxFormatDetector.DetectAsync` の結果に従い `LegacyV1Reader.OpenAsync` または `YmmpxV2Reader.OpenAsync` を選ぶ。入力ストリームの所有者は呼び出し側。セッションは素材読み取り後に破棄する。
 3. `ProjectResourceReferenceMapper.FromPackage` → `YmmpxProjectReferenceResolver.Resolve` → `YmmpxPackageExtractor.ExtractAsync` の順に使い、解決済みコピーを `ProjectOverride` で渡す。
 4. [共通設定と台帳](shared-management.md)は環境別の絶対パスで `SharedDataStore` を生成する。読み込んだ設定は `CreateWriteOptions` と `SharedSettings.FindCandidatesAsync` から明示適用する。
 5. 独立した検索は `ResourceRecoveryService.FindCandidatesAsync` または `LocalResourceSearch.FindMatchesAsync` を使う。候補が1件でも自動採用しない。
 
-Core は `YmmpxLibV2`（net10.0）。YMM4 と v1 のランタイム依存はない。`YmmpxLibV2Plugin`（既存 SDK は net10.0-windows10.0.19041.0、Lite 4.58 用は net11.0-windows10.0.19041.0）は Core と YMM4 SDK を参照し、`YmmpxRuntime` に `IYmmBridge` を登録する。Bridge に Timeline 操作 API はない。v1 のソース・バイナリ互換は要求しない。
+Core は `YmmpxLibV2`（net10.0）。YMM4 に依存せず、v1 の参照復元に公開版 YmmpxLib 1.1.0 を使う。`YmmpxLibV2Plugin`（既存 SDK は net10.0-windows10.0.19041.0、Lite 4.58 用は net11.0-windows10.0.19041.0）は Core と YMM4 SDK を参照し、`YmmpxRuntime` に `IYmmBridge` を登録する。Bridge に Timeline 操作 API はない。v1 の既存 API と DLL は維持し、v2 は独立した名前空間を使う。
 
 [依存関係の検証](../investigations/v2-optional-consumer-r1.md)では、通常参照と NoInlining の呼び出し境界で欠損を捕捉できた。YMM4 内の兄弟フォルダー探索は未確認。既存 Consumer の独自解決を外す判断は実機確認後とする。[別プロセスの Unpacker](https://github.com/hazimeyou/YMMResourcePackager/commit/c7829c95f70e2be78289f05a442064e00c83b0a7) は Core を単一 EXE に同梱するため、外部 Core と別に更新が必要。
 
@@ -50,7 +52,7 @@ Core は `YmmpxLibV2`（net10.0）。YMM4 と v1 のランタイム依存はな�
 | PSD の受入基準 | 旧文書の FilePath 限定と v1.1.0 の同期規則に差があった。R4 で JSON の条件付き同期を実装。出荷前に実機で描画・再保存を確認し、[Timeline 操作](investigations/psd-timeline-relink-poc.md)は将来候補とする |
 | 再リンクの範囲 | R4 の「検索まで」を更新し、明示選択後の再リンクも対象。自動選択・自動適用はしない |
 | YMM4 の依存方式 | [Reflection 方針](reflection-boundary.md)は存在・互換性確認に限定。通常参照優先は承認済み。実機で解決できるまで現行方式を維持する。対象 YMM4 版と必須 Consumer を要決定 |
-| 配布物 | [現行リリース処理](../../.github/workflows/release.yml)は v1 向け。v2 用 ZIP と Core 同梱の `YmmpxLibV2Plugin.ymme` を必須候補とする。v2 タグ作成前に v1 誤配布を防ぐ分岐が必要 |
+| 配布物 | [現行リリース処理](../../.github/workflows/release.yml)は v1 向け。両 Core と両 Plugin を同梱した `YmmpxLibPlugin.ymme` を生成する。v2 タグ作成前に v1 誤配布を防ぐ分岐が必要 |
 | CLI・NuGet | `YMMPXCli` は v1 参照のサンプル。v2 CLI は未実装。NuGet は `YmmpxLibV2.2.0.0-dev` のローカル作成・別プロジェクトからの復元と呼び出しを確認。パッケージ README と公開工程は未整備。両者とも初版の必須配布から外す案 |
 
 旧文書の「将来の Reader」と「未登録の Bridge」は実装状態に合わせて更新した。未決定事項は対応 YMM4 版、配布物・期限。R7 で配布経路、パッケージ形式、manifest schema は変更していない。

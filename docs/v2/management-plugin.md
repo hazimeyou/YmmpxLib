@@ -34,7 +34,7 @@ WPF ビューは画面ごとに編集状態と読み込み時の revision を保
 ### データ管理と復旧
 
 SDK の `AppDirectories.PluginDirectory` を起点とし、環境ごとの
-`user/plugin/YmmpxLibV2Plugin/Data/` を表示する。ローカルの絶対パスで末尾が user/plugin の場合だけ受け付ける。
+`user/plugin/YmmpxLibPlugin/Data/v2/` を表示する。ローカルの絶対パスで末尾が user/plugin の場合だけ受け付ける。
 不明な場合は保存を止め、作業ディレクトリ・別環境に切り替えない。
 設定は settings.json、台帳は dependencies.json。初回保存ではバックアップなし、更新時に直前の正常版を .bak に保持する。
 検査では各文書とバックアップを同じロックの下で個別に検証する。
@@ -65,14 +65,7 @@ static class Example
     public static async Task<(YmmpxV2WriteOptions Options, IReadOnlyList<DependencyInfo> Items)>
         ReadAsync(CancellationToken token)
     {
-        var path = AppDirectories.PluginDirectory;
-        if (!Path.IsPathFullyQualified(path) || path.StartsWith(@"\\") || path.StartsWith("//"))
-            throw new InvalidOperationException();
-        var dir = new DirectoryInfo(path);
-        if (!dir.Name.Equals("plugin", StringComparison.OrdinalIgnoreCase) ||
-            dir.Parent?.Name.Equals("user", StringComparison.OrdinalIgnoreCase) != true)
-            throw new InvalidOperationException();
-        var store = new SharedDataStore(Path.Combine(dir.FullName, "YmmpxLibV2Plugin", "Data"));
+        var store = Ymmpx.OpenStore(AppDirectories.PluginDirectory);
         var settings = await store.LoadSettingsAsync(token);
         var catalog = await store.LoadCatalogAsync(token);
         return (store.CreateWriteOptions(settings.Value), catalog.Value);

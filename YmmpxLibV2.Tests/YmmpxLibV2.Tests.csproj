@@ -16,7 +16,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\YMMPXLib\YmmpxLib.csproj" />
+    <Reference Include="YmmpxLib" HintPath="..\libs\v1.1.0\YmmpxLib.dll" Private="true" />
     <ProjectReference Include="..\YmmpxLibV2\YmmpxLibV2.csproj" />
     <ProjectReference Include="..\YMMPXLibPlugin\YmmpxLibPlugin.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="..\YmmpxLibV2Plugin\YmmpxLibV2Plugin.csproj" ReferenceOutputAssembly="false" />

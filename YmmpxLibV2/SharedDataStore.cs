@@ -17,6 +17,9 @@ public sealed partial class SharedDataStore
 {
     private const int MaxBytes = 16 * 1024 * 1024;
     private readonly string directory;
+
+    /// <summary>Absolute local directory for this store. Do not publish it in package metadata.</summary>
+    public string DataDirectory => directory;
     private static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,

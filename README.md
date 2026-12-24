@@ -1,5 +1,7 @@
 # YmmpxLib
 
+> 開発版 v2 を利用する場合は [統合 API とサンプル](docs/v2/unified-api.md)、[配布と移行](docs/v2/distribution-r10.md) を参照してください。以下は v1 の説明です。
+
 `YmmpxLib` は、`.ymmp` の作成と `.ymmpx` の展開、そして YMMP プロジェクト JSON 内の `FilePath` 置換を行うライブラリです。
 
 ## 主な機能

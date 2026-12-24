@@ -38,6 +38,11 @@ public static class YmmpxFormatDetector
             if (descriptorEntries.Length == 1)
                 return await DetectDescriptorAsync(descriptorEntries[0], archive.Entries, cancellationToken).ConfigureAwait(false);
 
+            // A stripped descriptor must not turn a damaged v2 archive into a legacy package.
+            if (archive.Entries.Any(e => e.FullName.Equals(PackageManifest.FileName, StringComparison.OrdinalIgnoreCase) ||
+                e.FullName.Equals(SourceDocument.Entry, StringComparison.OrdinalIgnoreCase)))
+                return YmmpxFormatDetectionResult.InvalidDescriptor();
+
             return await DetectLegacyV1Async(archive.Entries, cancellationToken).ConfigureAwait(false);
         }
         catch (InvalidDataException)
@@ -145,7 +150,7 @@ public enum YmmpxFormatDetectionStatus
 {
     /// <summary>A descriptor-less package matched the known v1 structure.</summary>
     LegacyV1,
-    /// <summary>The package is YMMPX format 2.0 and can be routed to a future v2 reader.</summary>
+    /// <summary>The package is YMMPX format 2.0 and can be routed to the v2 reader.</summary>
     SupportedV2,
     /// <summary>A valid descriptor names a future package major version.</summary>
     UnsupportedFutureVersion,

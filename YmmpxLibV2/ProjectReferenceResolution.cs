@@ -60,6 +60,13 @@ public static class YmmpxProjectReferenceResolver
         string destinationDirectory,
         CancellationToken cancellationToken = default)
     {
+        return ResolveCore(project, references, destinationDirectory, false, cancellationToken);
+    }
+
+    internal static YmmpxProjectResolutionResult ResolveCore(LoadedYmmpxProject project,
+        IReadOnlyList<ProjectResourceReference> references, string destinationDirectory,
+        bool legacy, CancellationToken cancellationToken)
+    {
         ArgumentNullException.ThrowIfNull(project);
         ArgumentNullException.ThrowIfNull(references);
         ArgumentException.ThrowIfNullOrWhiteSpace(destinationDirectory);
@@ -76,8 +83,12 @@ public static class YmmpxProjectReferenceResolver
             throw new YmmpxProjectResolutionException(YmmpxProjectResolutionError.InvalidProjectJson, "Project JSON is invalid.", exception);
         }
 
-        var replacedCount = ProjectFilePathRewriter.Rewrite(root,
-            path => mappings.GetValueOrDefault(ProjectResourceReferenceMapper.NormalizeReference(path)), cancellationToken);
+        // Only the JSON copy crosses the v1 boundary, never the archive or output directory.
+        var replacedCount = legacy
+            ? RewriteLegacy(root, mappings)
+            : ProjectFilePathRewriter.Rewrite(root,
+                path => mappings.GetValueOrDefault(ProjectResourceReferenceMapper.NormalizeReference(path)), cancellationToken);
+        cancellationToken.ThrowIfCancellationRequested();
         var resolvedText = root.ToJsonString(new JsonSerializerOptions
         {
             WriteIndented = false,
@@ -87,6 +98,14 @@ public static class YmmpxProjectReferenceResolver
         {
             OriginalFileName = project.OriginalFileName
         }, replacedCount);
+    }
+
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static int RewriteLegacy(JsonNode root, IReadOnlyDictionary<string, string> mappings)
+    {
+        if (YmmpxLib.YmmpxLibraryInfo.AssemblyVersion != new Version(1, 1, 0, 0))
+            throw new NotSupportedException("Legacy extraction requires the validated YmmpxLib 1.1.0 release.");
+        return YmmpxLib.YmmpxProjectJson.ReplaceFilePaths(root, mappings);
     }
 
     private static IReadOnlyDictionary<string, string> CreateResolvedMappings(

@@ -16,4 +16,16 @@
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
     <Version Condition="'$(Version)'==''">2.0.0-dev</Version>
   </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="YmmpxLib" HintPath="..\libs\v1.1.0\YmmpxLib.dll" Private="true" />
+    <None Include="../libs/v1.1.0/LICENSE.txt" Pack="true" PackagePath="licenses/v1/" />
+    <None Include="../libs/v1.1.0/YmmpxLib.dll" Pack="true" PackagePath="lib/net10.0/" />
+  </ItemGroup>
+  <Target Name="CheckReleasedV1" BeforeTargets="ResolveAssemblyReferences;GenerateNuspec">
+    <GetFileHash Files="$(MSBuildThisFileDirectory)../libs/v1.1.0/YmmpxLib.dll" Algorithm="SHA256">
+      <Output TaskParameter="Hash" PropertyName="V1Hash" />
+    </GetFileHash>
+    <Error Condition="'$(V1Hash)' != '9D6E0A5F1A6FE096098CE77F2FD7A970A83A5C7F0476844E441F003AAA10FE23'"
+           Text="Use scripts/Prepare-V1.ps1 with the official v1.1.0 release ZIP." />
+  </Target>
 </Project>

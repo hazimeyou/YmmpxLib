@@ -9,17 +9,7 @@ public sealed class ManagementViewModel
 {
     public ManagementViewModel() { }
 
-    internal static string DataPath(string pluginDirectory)
-    {
-        if (!Path.IsPathFullyQualified(pluginDirectory) || pluginDirectory.StartsWith(@"\\") ||
-            pluginDirectory.StartsWith("//"))
-            throw new InvalidOperationException("ローカルのプラグイン保存先を確認できません。");
-        var root = new DirectoryInfo(pluginDirectory);
-        if (!root.Name.Equals("plugin", StringComparison.OrdinalIgnoreCase) ||
-            root.Parent?.Name.Equals("user", StringComparison.OrdinalIgnoreCase) != true)
-            throw new InvalidOperationException("この環境の user/plugin を確認できません。");
-        return Path.Combine(root.FullName, "YmmpxLibV2Plugin", "Data");
-    }
+    internal static string DataPath(string pluginDirectory) => Ymmpx.OpenStore(pluginDirectory).DataDirectory;
 
     internal static string CurrentPath() => DataPath(AppDirectories.PluginDirectory);
 }

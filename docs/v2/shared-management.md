@@ -7,8 +7,8 @@ R8 の [共通管理ツールと Consumer 使用例](management-plugin.md) で�
 
 ## 保存先と責務
 
-Plugin が公開 API から得た環境ごとのルートを基に、原則として
-`user/plugin/YmmpxLibV2Plugin/Data/` の絶対パスを渡す。複数の Consumer と別プロセスで
+環境ごとに `Ymmpx.OpenStore(AppDirectories.PluginDirectory)` を呼ぶ。
+保存先は `user/plugin/YmmpxLibPlugin/Data/v2/`。旧配置が残る場合は[移行](distribution-r10.md)を先に行う。複数の Consumer と別プロセスで
 同じ環境を共有するには同じパスを渡す。別環境には別のパスを渡す。自動検出、環境間コピー、
 旧設定の取り込みはしない。専用のローカルディレクトリを使い、アクセス権は呼び出し側で制限する。
 

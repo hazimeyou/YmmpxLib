@@ -3,7 +3,7 @@
 ## 目的
 
 `LegacyV1Reader`は、v1形式の`.ymmpx`をv2 Coreの共通package表現へ読み込む互換Readerである。
-`YmmpxLibV2`はv1 assemblyを参照せず、v1 WriterとExtractorのpackage仕様だけを実装する。
+Reader は ZIP の事前検証とリンク正規化を担当する。[統合 API](unified-api.md) は v1.1.0 を通常参照し、メモリ上の参照復元を委譲する。
 これはv1 programming APIの互換層ではない。
 
 Readerは`YmmpxFormatDetector`が`LegacyV1`と判定した入力だけを読む。v2 packageや無関係ZIPを
