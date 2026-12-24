@@ -26,8 +26,10 @@ try {
         [IO.Compression.ZipFile]::ExtractToDirectory($stream, $v1)
     } finally { $stream.Dispose() }
     Assert-InputHash "$v1/YmmpxLib.dll" $v1Hash
-    Assert-InputHash './libs/YMM4/YukkuriMovieMaker.Plugin.dll' $sdkHash['10']['YukkuriMovieMaker.Plugin.dll']
-    Assert-InputHash "$sdk11/YukkuriMovieMaker.Plugin.dll" $sdkHash['11']['YukkuriMovieMaker.Plugin.dll']
+    foreach ($name in $sdkHash['10'].Keys) {
+        Assert-InputHash "./libs/YMM4/$name" $sdkHash['10'][$name]
+        Assert-InputHash "$sdk11/$name" $sdkHash['11'][$name]
+    }
     $core = './YmmpxLibV2/bin/Release/net10.0'
     foreach ($net in '10','11') {
         $flags = @()

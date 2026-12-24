@@ -14,7 +14,7 @@ v1 入力は [v1.1.0](https://github.com/hazimeyou/YmmpxLib/releases/tag/v1.1.0)
 
 ## 再生成
 
-クリーンな Windows 環境で PowerShell 7.4 以上と .NET SDK 11.0.101、.NET 10/11 Desktop Runtime を使う。オンライン準備は空の環境だけで行う。SDK と v1 の取得には GitHub を使用する。オフラインの場合は v1 公式 ZIP と ymme を inputs に置き、固定 SDK の DLL を libs/YMM4 と inputs/sdk11 に用意する。NuGet 復元には依存パッケージも必要。
+クリーンな Windows 環境で PowerShell 7.4 以上と .NET SDK 11.0.101、.NET 10/11 Desktop Runtime を使う。オンライン準備は空の環境だけで行う。SDK と v1 の取得には GitHub を使用する。4.54.0.0 は YukkuriMovieMaker_v4.54.0.0.zip の通常版を使用する。同じ版や同じコミットの表示でも DLL が異なる場合があるため、ZIP と Plugin・Controls の各 SHA-256 を固定する。オフラインの場合は v1 公式 ZIP と ymme を inputs に置き、固定 SDK の DLL を libs/YMM4 と inputs/sdk11 に用意する。NuGet 復元には依存パッケージも必要。
 
 ```powershell
 ./scripts/Prepare-CandidateInputs.ps1 -Assets ./inputs
