@@ -134,11 +134,11 @@ internal sealed record SourceDocument(int SchemaVersion, IReadOnlyList<SourceLin
             writer.WriteStringValue(Enum.GetName(value) ?? throw new JsonException("Unknown enum value."));
     }
 
-    internal sealed record Target(string Pointer, string Path, bool Video);
+    internal sealed record Target(string Pointer, string Path, bool Video, string? Owner);
     internal static string Name(string path) => Path.GetFileName(path.Replace('\\', '/'));
     internal static string Key(string path) => path.Replace('\\', '/').ToUpperInvariant();
 
-    internal static Target[] Paths(string content)
+    internal static Target[] Paths(string content, Action<string, string>? observe = null)
     {
         var paths = new List<Target>();
         Visit(JsonNode.Parse(content, documentOptions: new() { AllowDuplicateProperties = false }), "");
@@ -149,14 +149,17 @@ internal sealed record SourceDocument(int SchemaVersion, IReadOnlyList<SourceLin
             if (node is JsonArray array)
                 for (var i = 0; i < array.Count; i++) Visit(array[i], $"{pointer}/{i}");
             if (node is not JsonObject obj) return;
-            var video = obj["$type"] is JsonValue t && t.TryGetValue<string>(out var type) &&
+            string? type = null;
+            var video = obj["$type"] is JsonValue t && t.TryGetValue<string>(out type) &&
                 type.StartsWith("YukkuriMovieMaker.Project.Items.VideoItem,", StringComparison.Ordinal);
             foreach (var (key, value) in obj)
             {
+                if (observe is not null && value is JsonValue text && text.TryGetValue<string>(out var hint) && !string.IsNullOrWhiteSpace(hint))
+                    observe(key, hint);
                 var child = pointer + "/" + key.Replace("~", "~0").Replace("/", "~1");
                 if (key.Equals("FilePath", StringComparison.OrdinalIgnoreCase) &&
                     value is JsonValue v && v.TryGetValue<string>(out var path) && !string.IsNullOrWhiteSpace(path))
-                    paths.Add(new(child, path, video));
+                    paths.Add(new(child, path, video, type));
                 else Visit(value, child);
             }
         }

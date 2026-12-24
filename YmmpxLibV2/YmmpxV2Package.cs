@@ -9,6 +9,9 @@ namespace YmmpxLibV2;
 /// <summary>Describes one v2 package write operation.</summary>
 public sealed record YmmpxV2WriteRequest(string ProjectPath, string OutputPath, bool Overwrite = false)
 {
+    /// <summary>When supplied, source output must use this exact catalog revision.</summary>
+    public Guid? SourceCatalogRevision { get; init; }
+
     /// <summary>Gets optional consumer controls for resource selection, package-project UI settings, and progress.</summary>
     public YmmpxV2WriteOptions? Options { get; init; }
 }

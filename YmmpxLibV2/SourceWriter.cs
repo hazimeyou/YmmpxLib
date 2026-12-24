@@ -18,9 +18,14 @@ public static partial class YmmpxV2Writer
         var selected = choices.ToArray();
         var effective = settings.Resolve();
         var options = store.CreateWriteOptions(effective);
-        var catalog = selected.Any(c => c.Mode == SourceMode.LinkOnly)
-            ? (await store.LoadCatalogAsync(cancellationToken).ConfigureAwait(false)).Value.ToDictionary(d => d.Id)
-            : [];
+        var catalog = new Dictionary<Guid, DependencyInfo>();
+        if (selected.Any(c => c.Mode == SourceMode.LinkOnly))
+        {
+            var snapshot = await store.LoadCatalogAsync(cancellationToken).ConfigureAwait(false);
+            if (request.SourceCatalogRevision is { } expected && snapshot.Revision != expected)
+                throw new SharedDataConflictException();
+            catalog = snapshot.Value.ToDictionary(d => d.Id);
+        }
         await WriteCoreAsync(request with { Options = options },
             new Export(selected, catalog, effective.AllowSourceLinks, approve), cancellationToken).ConfigureAwait(false);
     }

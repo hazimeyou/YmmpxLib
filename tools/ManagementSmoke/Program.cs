@@ -37,6 +37,11 @@ internal static class Program
         IToolPlugin plugin = new YmmpxLibV2Plugin();
         Check(plugin.ViewType == typeof(ManagementView) && plugin.ViewModelType == typeof(ManagementViewModel)
             && YmmpxRuntime.IsYmmBridgeAvailable, "tool + bridge");
+        Check(YmmpxRuntime.GetYmmBridge() is IYmmDependencyProvider, "dependency capability");
+        var provider = (IYmmDependencyProvider)YmmpxRuntime.GetYmmBridge()!;
+        Check(provider.Files(new ProbeFile())?.Single() == "asset.png" &&
+            provider.Files(new ProbeFile(true)) is null && provider.Files(new object()) is null,
+            "IFileItem GetFiles, unsupported and failed owners");
         var root = Directory.CreateTempSubdirectory("Ymmpx-WPF-").FullName;
         Console.WriteLine(root);
         var directory = Path.Combine(root, "user", "plugin");
@@ -202,4 +207,11 @@ internal static class Program
         await Click(view.Reload);
         Check(view.SettingsPanel.IsEnabled && view.Original.IsChecked == true, "restored settings loaded");
     }
+}
+
+internal sealed class ProbeFile(bool fail = false) : YukkuriMovieMaker.Project.IFileItem
+{
+    public IEnumerable<string> GetFiles() => fail ? throw new IOException() : ["asset.png"];
+    public void ReplaceFile(string from, string to) => throw new InvalidOperationException();
+    public IEnumerable<YukkuriMovieMaker.Project.TimelineResource> GetResources() => [];
 }

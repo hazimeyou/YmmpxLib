@@ -19,7 +19,9 @@ public sealed class YmmpxLibV2Plugin : IToolPlugin
     public Type ViewModelType => typeof(ManagementViewModel);
     public Type ViewType => typeof(ManagementView);
 
-    private sealed class Ymm4Bridge : IYmmBridge
+    private sealed class Ymm4Bridge : IYmmBridge, IYmmDependencyProvider
     {
+        public IReadOnlyList<string>? Files(object? owner) => DependencyProbe.Files(owner);
+        public HostDependencies Inspect(IReadOnlyList<string> requestedFonts) => DependencyProbe.Inspect(requestedFonts);
     }
 }
