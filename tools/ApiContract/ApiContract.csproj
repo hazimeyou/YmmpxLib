@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <CoreDirectory>../../YmmpxLibV2/bin/Release/net10.0</CoreDirectory>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="LegacyProbe/**/*.cs" />
+    <Reference Include="YmmpxLibV2" HintPath="$(CoreDirectory)/YmmpxLibV2.dll" Private="true" />
+    <Reference Include="YmmpxLib" HintPath="$(CoreDirectory)/YmmpxLib.dll" Private="true" />
+  </ItemGroup>
+</Project>

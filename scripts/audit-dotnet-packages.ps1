@@ -31,6 +31,9 @@ catch {
     throw "Failed to parse dotnet package audit JSON: $($_.Exception.Message)"
 }
 
+if (!$report.projects -or $report.problems) {
+    throw "Incomplete dependency audit: $jsonText"
+}
 $findings = @(
     foreach ($project in @($report.projects)) {
         foreach ($framework in @($project.frameworks)) {
@@ -53,7 +56,7 @@ $findings = @(
 )
 
 if ($findings.Count -gt 0) {
-    $findings | Format-Table -AutoSize | Out-String | Write-Host
+    $findings | Format-Table Package,Version,Project,Framework -AutoSize | Out-String -Width 4096 | Write-Host
     throw "Dependency audit found $($findings.Count) $Audit package(s)."
 }
 

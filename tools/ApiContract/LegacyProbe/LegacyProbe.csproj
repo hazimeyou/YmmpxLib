@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <PropertyGroup Condition="'$(Negative)' == 'true'">
+    <DefineConstants>BREAK</DefineConstants>
+    <AssemblyVersion>7.0.0.0</AssemblyVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="YmmpxLib" HintPath="../../../libs/v1.1.0/YmmpxLib.dll" Private="true"/>
+  </ItemGroup>
+</Project>

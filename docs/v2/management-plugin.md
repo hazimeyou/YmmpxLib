@@ -92,7 +92,7 @@ SDK 11.0.101 で確認。4.58.0.0 は実行ファイルの版、runtimeconfig �
 環境の自動検出や YMM4 への自動配置は行わない。
 
 ```powershell
-dotnet test YMMPXLib.slnx -c Release
+dotnet test --solution YMMPXLib.slnx -c Release
 dotnet run --project tools/ManagementSmoke -c Release
 dotnet build YmmpxLibV2Plugin -c Release "-p:YmmpxSdk11=$sdkCopy"
 dotnet run --project tools/ManagementSmoke -c Release "-p:YmmpxSdk11=$sdkCopy"

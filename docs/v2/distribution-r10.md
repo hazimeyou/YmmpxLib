@@ -28,7 +28,7 @@ v1 の IPlugin は既存の表示名を維持する。管理ツールと Bridge 
 
 ## オフライン生成と模擬更新
 
-PowerShell 7.6 以上を使用する。公式 ZIP の Core とライセンスを `libs/v1.1.0/` に固定し、ビルド時に SHA-256 を検査する。再照合用の公式 ZIP と配布生成用の ymme を手元に用意し、プロジェクト直下から実行する。SDK 参照を準備済みの環境での例。
+PowerShell 7.4 以上を使用する。公式 ZIP の Core とライセンスを `libs/v1.1.0/` に固定し、ビルド時に SHA-256 を検査する。再照合用の公式 ZIP と配布生成用の ymme を手元に用意し、プロジェクト直下から実行する。SDK 参照を準備済みの環境での例。
 
 ```powershell
 ./scripts/Prepare-V1.ps1 ./inputs/YmmpxLib-v1.1.0.zip

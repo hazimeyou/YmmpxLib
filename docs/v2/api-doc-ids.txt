@@ -237,6 +237,7 @@ P:YmmpxLibV2.SharedSettings.SearchFolders
 P:YmmpxLibV2.YmmpxExtractionException.Error
 P:YmmpxLibV2.YmmpxExtractionOptions.OverwritePolicy
 P:YmmpxLibV2.YmmpxExtractionOptions.ProjectOverride
+P:YmmpxLibV2.YmmpxExtractionResult.NeedsReview
 P:YmmpxLibV2.YmmpxFormatDescriptor.Format
 P:YmmpxLibV2.YmmpxFormatDescriptor.MajorVersion
 P:YmmpxLibV2.YmmpxFormatDescriptor.Manifest

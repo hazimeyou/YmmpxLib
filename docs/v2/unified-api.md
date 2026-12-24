@@ -1,8 +1,8 @@
-# YMMPX v2 統合 API（R10 開発版）
+# YMMPX v2 統合 API（2.0.0-rc.1）
 
 ## 最短の使い方
 
-独立プロセスは .NET 10 以上を使用する。YmmpxLibV2 プロジェクトを通常参照するか、ローカル開発用パッケージを使う。両 Core が必要。YMM4 内での配置は[統合配布](distribution-r10.md)に従う。
+独立プロセスは .NET 10 以上を使用する。YmmpxLibV2 プロジェクトを通常参照するか、ローカル開発用パッケージを使う。両 Core が必要。YMM4 内での配置は[統合配布](distribution-r11.md)に従う。
 
 ```csharp
 using YmmpxLibV2;
@@ -12,8 +12,7 @@ static async Task<string> ShareAsync(string project, string archive, string outp
 {
     await Ymmpx.PackAsync(project, archive, store, selected, confirm);
     var copy = await Ymmpx.ExtractAsync(archive, output);
-    if (copy.Package.Sources.Error != null || copy.Unverified.Count != 0 ||
-        copy.Package.Sources.Links.Count != 0)
+    if (copy.NeedsReview)
         Console.WriteLine("外部依存関係と未確認参照を確認してください。");
     return copy.ProjectFilePath;
 }
@@ -54,4 +53,4 @@ v1 は LegacyV1Reader で ZIP のパス、重複、上限とリンクを検証�
 
 2.0.0 確定時に DLL と代表パッケージを保存する。2.x で既存シグネチャ、列挙数値、データ互換を維持し、追加で既存のオーバーロード解決が変わらないか確認する。非推奨化と移行期間を経て破壊的変更はメジャー版で扱う。形式番号と各 schema はライブラリ版と独立に管理する。未知版は安全に拒否する。
 
-[XML ドキュメント ID 一覧](api-doc-ids.txt) は Release ビルド後に scripts/Export-ApiDocIds.ps1 で再生成する。生成メンバー、戻り値、既定値を網羅するバイナリ互換性検査は別途必要。リリース前に旧 Consumer の再コンパイルなしでの試験、実機ロード順と更新、API 差分検査を行う。
+[XML ドキュメント ID 一覧](api-doc-ids.txt) は Release ビルド後に scripts/Export-ApiDocIds.ps1 で再生成する。[実 DLL の契約検査](api-contract.md)と旧 Consumer 非再コンパイル試験を併用する。実機のロード順・更新は別途受入が必要。

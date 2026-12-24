@@ -1,4 +1,4 @@
-#requires -Version 7.6
+#requires -Version 7.4
 # Build offline. Never install or update an existing environment.
 [CmdletBinding()]
 param(

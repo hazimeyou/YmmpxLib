@@ -1,9 +1,9 @@
-﻿name: Build and Release
+name: V1 draft release only
 
 on:
   push:
     tags:
-      - "v*"
+      - "v1.*"
 
 env:
   LIB_PROJECT_PATH: YMMPXLib/YmmpxLib.csproj
@@ -20,20 +20,22 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+        with:
+          fetch-depth: 2
 
       - name: Setup .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
         with:
           dotnet-version: "10.0.x"
 
       - name: Set Version
         shell: pwsh
         run: |
-          $version = "${{ github.ref_name }}".Substring(1)
+          $version = $env:GITHUB_REF_NAME.Substring(1)
           $semVerPattern = '^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*)(?:\.(?:0|[1-9]\d*|[0-9A-Za-z-]*[A-Za-z-][0-9A-Za-z-]*))*))?(?:\+([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?$'
           if ($version -notmatch $semVerPattern) {
-            throw "Invalid release tag version: ${{ github.ref_name }}"
+            throw "Invalid v1 release tag"
           }
           $versionWithoutBuildMetadata = $version.Split('+')[0]
           $isPrerelease = $versionWithoutBuildMetadata.Contains('-')
@@ -47,17 +49,16 @@ jobs:
 
       - name: Build and Test
         run: |
-          dotnet build .\YMMPXLib.slnx -c Release -p:Version=$env:VERSION
-          dotnet test .\YMMPXLib.slnx -c Release --no-build
-
-      - name: Verify Formatting and Dependencies
-        shell: pwsh
-        run: |
-          dotnet format .\YMMPXLib.slnx --verify-no-changes
+          $PSNativeCommandUseErrorActionPreference = $true
+          dotnet build YMMPXLibPlugin -c Release -p:Version=$env:VERSION
+          dotnet test --project YMMPXLib.Tests -c Release -p:Version=$env:VERSION
           git diff --check
           git show --check --format= HEAD
-          ./scripts/audit-dotnet-packages.ps1 -Audit vulnerable
-          ./scripts/audit-dotnet-packages.ps1 -Audit deprecated
+          foreach ($target in 'YMMPXLib/YmmpxLib.csproj','YMMPXLibPlugin/YmmpxLibPlugin.csproj','YMMPXLib.Tests/YMMPXLib.Tests.csproj') {
+            dotnet format $target --verify-no-changes --no-restore
+            ./scripts/audit-dotnet-packages.ps1 -Target $target -Audit vulnerable
+            ./scripts/audit-dotnet-packages.ps1 -Target $target -Audit deprecated
+          }
 
       - name: Publish YmmpxLib
         run: dotnet publish ${{ env.LIB_PROJECT_PATH }} -c Release -p:Version=$env:VERSION -o ${{ env.PUBLISH_LIB_DIR }}
@@ -117,7 +118,7 @@ jobs:
           Copy-Item "${{ env.PUBLISH_PLUGIN_DIR }}\README.md" "$pluginArchiveRoot\README.md" -Force
           Copy-Item "${{ env.PUBLISH_PLUGIN_DIR }}\LICENSE.txt" "$pluginArchiveRoot\LICENSE.txt" -Force
 
-          $pluginZipTemp = "${{ env.PACKAGE_DIR }}\YmmpxLibPlugin-${{ github.ref_name }}.zip"
+          $pluginZipTemp = "${{ env.PACKAGE_DIR }}\YmmpxLibPlugin-$env:GITHUB_REF_NAME.zip"
           $pluginYmme = "${{ env.PACKAGE_DIR }}\YmmpxLibPlugin.ymme"
 
           if (Test-Path $pluginZipTemp) { Remove-Item $pluginZipTemp -Force }
@@ -127,7 +128,7 @@ jobs:
           Move-Item -Path $pluginZipTemp -Destination $pluginYmme
 
       - name: Create Release
-        uses: ncipollo/release-action@v1
+        uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           tag: ${{ github.ref_name }}
