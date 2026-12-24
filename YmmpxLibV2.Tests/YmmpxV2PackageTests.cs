@@ -157,6 +157,27 @@ public sealed class YmmpxV2PackageTests : IDisposable
     }
 
     [Fact]
+    public async Task IndividualFrameBeforeVideoKeepsTheSequenceTogether()
+    {
+        var token = TestContext.Current.CancellationToken;
+        Directory.CreateDirectory(root);
+        foreach (var index in Enumerable.Range(1, 3))
+            await File.WriteAllTextAsync(Path.Combine(root, $"frame_{index}.png"), index.ToString(), token);
+        var project = Path.Combine(root, "mixed.ymmp");
+        await File.WriteAllTextAsync(project, """
+            [{"FilePath":"frame_2.png"},{"$type":"YukkuriMovieMaker.Project.Items.VideoItem, YukkuriMovieMaker","FilePath":"frame_1.png"}]
+            """, token);
+        var archive = Path.Combine(root, "mixed.ymmpx");
+        await YmmpxV2Writer.WriteAsync(new(project, archive), token);
+        var result = await Ymmpx.ExtractAsync(archive, Path.Combine(root, "copy"), token);
+        Assert.Equal(3, result.Package.Resources.Count);
+        Assert.All(result.Package.Resources, item => Assert.Equal("sequence_1", item.GroupId));
+        var items = JsonNode.Parse(await File.ReadAllTextAsync(result.ProjectFilePath, token))!;
+        Assert.Equal(Path.Combine(root, "copy", "resources", "sequence_1", "frame_2.png"),
+            items[0]!["FilePath"]!.GetValue<string>());
+    }
+
+    [Fact]
     public async Task ExcludingOneSequenceFrameExcludesTheWholeSequence()
     {
         var source = Path.Combine(root, "sequence-exclusion");

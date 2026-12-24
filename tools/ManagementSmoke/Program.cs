@@ -11,8 +11,26 @@ using YukkuriMovieMaker.Plugin;
 internal static class Program
 {
     [STAThread]
-    private static int Main()
+    private static int Main(string[] args)
     {
+        if (args is ["--repair"])
+        {
+            IToolPlugin tool = new YmmpxLibV2Plugin();
+            Check(tool.ViewType == typeof(RepairView) && tool.ViewModelType == typeof(RepairViewModel), "repair mode");
+            Check(new RepairView().Content is TextBlock, "repair guidance");
+            // Diagnostic only, emulate a host enumerating every plugin type.
+            try { Check(typeof(YmmpxLibV2Plugin).Assembly.GetTypes().Length > 0, "type discovery"); }
+            catch (System.Reflection.ReflectionTypeLoadException ex)
+            {
+                var loaded = ex.Types.OfType<Type>().Select(t => t.MetadataToken).ToHashSet();
+                using var pe = new System.Reflection.PortableExecutable.PEReader(File.OpenRead(typeof(YmmpxLibV2Plugin).Assembly.Location));
+                var md = System.Reflection.Metadata.PEReaderExtensions.GetMetadataReader(pe);
+                foreach (var t in md.TypeDefinitions.Where(t => !loaded.Contains(System.Reflection.Metadata.Ecma335.MetadataTokens.GetToken(t))))
+                    Console.WriteLine(md.GetString(md.GetTypeDefinition(t).Name));
+                return 1;
+            }
+            return 0;
+        }
         var dispatcher = Dispatcher.CurrentDispatcher;
         var result = 1;
         dispatcher.InvokeAsync(async () =>

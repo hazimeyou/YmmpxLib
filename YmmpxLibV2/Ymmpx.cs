@@ -88,8 +88,8 @@ public static class Ymmpx
     private static Task<YmmpxPackageSession> OpenAsync(Stream input, YmmpxFormatDetectionResult detection,
         CancellationToken token) => detection.ReaderRoute switch
     {
-        YmmpxReaderRoute.LegacyV1 => LegacyV1Reader.OpenAsync(input, token),
-        YmmpxReaderRoute.V2 => YmmpxV2Reader.OpenAsync(input, token),
+        YmmpxReaderRoute.LegacyV1 => LegacyV1Reader.OpenDetectedAsync(input, token),
+        YmmpxReaderRoute.V2 => YmmpxV2Reader.OpenDetectedAsync(input, token),
         _ => throw new YmmpxFormatException(detection)
     };
 }
@@ -97,7 +97,12 @@ public static class Ymmpx
 /// <summary>Original metadata, resolved copy, unverified non-link paths and absolute restored project path.
 /// Package.Sources still requires explicit review.</summary>
 public sealed record YmmpxExtractionResult(YmmpxFormatDetectionResult Detection, LoadedYmmpxPackage Package,
-    YmmpxProjectResolutionResult Resolution, IReadOnlyList<string> Unverified, string ProjectFilePath);
+    YmmpxProjectResolutionResult Resolution, IReadOnlyList<string> Unverified, string ProjectFilePath)
+{
+    /// <summary>True for unverified references, external dependencies or damaged source metadata.
+    /// False does not certify plugin availability, font compatibility or permission to redistribute.</summary>
+    public bool NeedsReview => Unverified.Count != 0 || Package.Sources.Error is not null || Package.Sources.Links.Count != 0;
+}
 
 /// <summary>Header rejection. No fallback to another format is attempted.</summary>
 public sealed class YmmpxFormatException(YmmpxFormatDetectionResult detection)

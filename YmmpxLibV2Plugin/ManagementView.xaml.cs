@@ -113,6 +113,11 @@ public partial class ManagementView : UserControl
             Storage.Text = locate();
             store = new SharedDataStore(Storage.Text);
         }
+        catch (IOException ex)
+        {
+            Report(ex.Message, true);
+            return;
+        }
         catch (Exception)
         {
             Report("この環境の user/plugin を特定できません。保存先を確認して再読み込みしてください。", true);
@@ -121,8 +126,8 @@ public partial class ManagementView : UserControl
         var errors = new List<string>();
         try
         {
-            model.Settings = await store.LoadSettingsAsync();
-            var value = model.Settings.Value;
+            await ManagementSession.Receive(store.LoadSettingsAsync(), value => model.Settings = value);
+            var value = model.Settings!.Value;
             IncludeFiles.IsChecked = value.IncludeResources;
             IncludeUi.IsChecked = value.IncludeProjectUiSettings;
             AllowLinks.IsChecked = value.AllowSourceLinks;
@@ -135,9 +140,9 @@ public partial class ManagementView : UserControl
         catch (Exception ex) { errors.Add("共通設定　" + Explain(ex)); }
         try
         {
-            model.Catalog = await store.LoadCatalogAsync();
+            await ManagementSession.Receive(store.LoadCatalogAsync(), value => model.Catalog = value);
             CatalogPanel.IsEnabled = true;
-            Edit(model.Catalog.Value.FirstOrDefault());
+            Edit(model.Catalog!.Value.FirstOrDefault());
         }
         catch (Exception ex) { errors.Add("素材台帳　" + Explain(ex)); }
         await InspectAsync();
@@ -169,7 +174,7 @@ public partial class ManagementView : UserControl
             Report("フォルダーは絶対パス、拡張子は . から始め、前後に空白を入れず1行に1件指定してください。", true);
             return;
         }
-        model.Settings = await store!.SaveSettingsAsync(snapshot with { Value = value });
+        await ManagementSession.Receive(store!.SaveSettingsAsync(snapshot with { Value = value }), saved => model.Settings = saved);
         await AfterWriteAsync("共通設定を保存しました。");
     });
 
@@ -287,8 +292,7 @@ public partial class ManagementView : UserControl
     internal Task HashAsync(string path) => RunAsync(async () =>
     {
         Report("ファイルを照合しています…");
-        var identity = await ResourceIdentity.CreateAsync(path);
-        ShowHash(identity.Length, identity.Sha256);
+        await ManagementSession.Receive(ResourceIdentity.CreateAsync(path), identity => ShowHash(identity.Length, identity.Sha256));
         MetadataChecked.IsChecked = false;
         editing = true;
         Report("サイズと SHA-256 を取得しました。ファイルのパスは台帳に保存しません。");
@@ -363,12 +367,13 @@ public partial class ManagementView : UserControl
         RestoreSettings.IsEnabled = RestoreCatalog.IsEnabled = false;
         SettingsState.Text = CatalogState.Text = "確認できません";
         if (store is null) throw new InvalidOperationException();
-        settingsHealth = await Check(SharedDocumentKind.Settings, "共通設定", SettingsState, RestoreSettings);
-        catalogHealth = await Check(SharedDocumentKind.Catalog, "素材台帳", CatalogState, RestoreCatalog);
+        await ManagementSession.Receive(store.InspectAsync(SharedDocumentKind.Settings),
+            health => settingsHealth = Display(health, "共通設定", SettingsState, RestoreSettings));
+        await ManagementSession.Receive(store.InspectAsync(SharedDocumentKind.Catalog),
+            health => catalogHealth = Display(health, "素材台帳", CatalogState, RestoreCatalog));
 
-        async Task<SharedDocumentHealth> Check(SharedDocumentKind kind, string name, TextBlock label, Button restore)
+        static SharedDocumentHealth Display(SharedDocumentHealth health, string name, TextBlock label, Button restore)
         {
-            var health = await store.InspectAsync(kind);
             label.Text = $"{name}　　本体　{Describe(health.Primary)}　　 バックアップ　{Describe(health.Backup)}";
             restore.IsEnabled = health.Primary == SharedFileState.Missing && health.BackupRevision.HasValue;
             return health;
@@ -382,19 +387,19 @@ public partial class ManagementView : UserControl
     });
 
     private async void RestoreSettingsClick(object sender, RoutedEventArgs e) =>
-        await RestoreAsync(SharedDocumentKind.Settings, settingsHealth);
+        await RestoreAsync(settings: true, settingsHealth);
 
     private async void RestoreCatalogClick(object sender, RoutedEventArgs e) =>
-        await RestoreAsync(SharedDocumentKind.Catalog, catalogHealth);
+        await RestoreAsync(settings: false, catalogHealth);
 
-    private async Task RestoreAsync(SharedDocumentKind kind, SharedDocumentHealth? health)
+    private async Task RestoreAsync(bool settings, SharedDocumentHealth? health)
     {
-        var name = kind == SharedDocumentKind.Settings ? "共通設定" : "素材台帳";
+        var name = settings ? "共通設定" : "素材台帳";
         if (health?.BackupRevision is not Guid revision ||
             !confirm($"{name}を直前のバックアップから復旧しますか？\n既存ファイルは置き換えません。")) return;
         await RunAsync(async () =>
         {
-            await store!.RestoreMissingAsync(kind, revision);
+            await store!.RestoreMissingAsync(settings ? SharedDocumentKind.Settings : SharedDocumentKind.Catalog, revision);
             await AfterWriteAsync("復旧しました。再読み込みで内容を確認してください。");
         });
     }

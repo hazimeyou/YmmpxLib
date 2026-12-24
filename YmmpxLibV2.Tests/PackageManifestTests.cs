@@ -8,6 +8,12 @@ public sealed class PackageManifestTests : IDisposable
     private const string Hash = "0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF0123456789ABCDEF";
     private readonly string root = Path.Combine(Path.GetTempPath(), "YmmpxLibV2.ManifestTests", Guid.NewGuid().ToString("N"));
 
+    [Theory]
+    [InlineData("""{"schemaVersion":1,"resources":[null]}""")]
+    [InlineData("""{"schemaVersion":2,"schemaVersion":1,"resources":[]}""")]
+    public void AmbiguousOrNullEntriesAreRejected(string json) =>
+        Assert.Throws<PackageManifestException>(() => PackageManifestSerializer.Deserialize(json));
+
     public PackageManifestTests()
     {
         Directory.CreateDirectory(root);

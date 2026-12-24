@@ -63,6 +63,33 @@ public sealed class DataSafetyTests : IDisposable
     }
 
     [Fact]
+    public async Task ExistingDestinationEditedInPlaceSurvivesApprovedOverwrite()
+    {
+        var path = At("output");
+        File.WriteAllText(path, "approved");
+        await Assert.ThrowsAsync<IOException>(() => Write("output", new()
+        { Progress = new Callback(YmmpxV2WriteStage.Finalizing, () => File.AppendAllText(path, "changed")) }));
+        Assert.Equal("approvedchanged", File.ReadAllText(path));
+        Assert.Empty(Directory.GetFiles(root, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task ExtractDoesNotReplaceDestinationEditedWhileStaging()
+    {
+        await Write();
+        await using var input = File.OpenRead(At("result.ymmpx"));
+        await using var session = await YmmpxV2Reader.OpenAsync(input, Token);
+        Directory.CreateDirectory(At("out"));
+        var path = At("out/source.ymmp");
+        File.WriteAllText(path, "old");
+        var provider = new Intercept(session, () => File.WriteAllText(path, "a newer project"));
+        await Assert.ThrowsAsync<YmmpxExtractionException>(() => YmmpxPackageExtractor.ExtractAsync(
+            provider, At("out"), new() { OverwritePolicy = YmmpxOverwritePolicy.Overwrite }, Token));
+        Assert.Equal("a newer project", File.ReadAllText(path));
+        Assert.False(File.Exists(At("out/resources/a.png")));
+    }
+
+    [Fact]
     public async Task DoesNotReplaceLateArrival()
     {
         await Assert.ThrowsAsync<IOException>(() => Write("output", new()
@@ -215,6 +242,26 @@ public sealed class DataSafetyTests : IDisposable
         Assert.Equal("old", File.ReadAllText(At("out/resources/a.png")));
         Assert.False(File.Exists(At("out/source.ymmp")));
         Assert.Empty(Directory.GetFiles(root, "*.tmp", SearchOption.AllDirectories));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task RollbackPreservesExternalEdits(bool replaced, bool editBackup)
+    {
+        var path = At("file");
+        if (replaced) File.WriteAllText(path, "previous");
+        var file = new YmmpxPackageExtractor.PendingFile(path, new PackageOutputInputGuard(path));
+        await file.StageAsync(stream => stream.WriteAsync(new byte[] { 1, 2 }, Token).AsTask(), Token);
+        file.Commit();
+        var target = editBackup ? Assert.Single(Directory.GetFiles(root, "*.bak")) : path;
+        File.WriteAllText(target, "externally edited");
+        file.TryRestore();
+        if (editBackup) file.DiscardBackup();
+        Assert.Equal("externally edited", File.ReadAllText(target));
+        if (replaced) Assert.Single(Directory.GetFiles(root, "*.bak"));
+        Assert.True(File.Exists(path));
     }
 
     [Fact]

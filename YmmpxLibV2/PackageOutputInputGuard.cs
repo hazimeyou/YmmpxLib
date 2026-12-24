@@ -8,6 +8,7 @@ internal sealed class PackageOutputInputGuard
 {
     private readonly string outputPath;
     private readonly FileIdentity? originalOutput;
+    private readonly (long Length, DateTime Modified)? originalStamp;
     private string[] inputs = [];
 
     internal PackageOutputInputGuard(string outputPath)
@@ -15,6 +16,13 @@ internal sealed class PackageOutputInputGuard
         this.outputPath = outputPath;
         EnsureNoLinks(outputPath);
         originalOutput = Identify(outputPath);
+        if (originalOutput.HasValue) originalStamp = Stamp(outputPath);
+    }
+
+    private static (long, DateTime)? Stamp(string path)
+    {
+        var info = new FileInfo(path);
+        return info.Exists ? (info.Length, info.LastWriteTimeUtc) : null;
     }
 
     internal void Protect(IEnumerable<string> paths)
@@ -63,11 +71,18 @@ internal sealed class PackageOutputInputGuard
             throw OutputChanged();
     }
 
-    internal void TryDelete(string path)
+    internal void RequireUnchanged(string path)
+    {
+        RequireOriginal(path);
+        if (Stamp(path) != originalStamp) throw OutputChanged();
+    }
+
+    internal void TryDelete(string path, bool requireUnchanged = false)
     {
         try
         {
-            RequireOriginal(path);
+            if (requireUnchanged) RequireUnchanged(path);
+            else RequireOriginal(path);
             File.Delete(path);
         }
         catch (IOException) { }
@@ -88,7 +103,7 @@ internal sealed class PackageOutputInputGuard
 
         CheckInputIdentities(existingOutput);
         // Repeat the destination probe after the input scan to limit the check-to-move window.
-        if (output != originalOutput || Identify(outputPath) != output)
+        if (output != originalOutput || Stamp(outputPath) != originalStamp || Identify(outputPath) != output)
             throw OutputChanged();
 
         return true;

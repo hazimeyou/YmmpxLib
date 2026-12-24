@@ -127,6 +127,19 @@ public sealed class UnifiedTests : IDisposable
     }
 
     [Fact]
+    public async Task InvalidUtf8WithBomDoesNotPublish()
+    {
+        using (var zip = ZipFile.Open(At("badEncoding"), ZipArchiveMode.Create))
+        {
+            using (var links = new StreamWriter(zip.CreateEntry("links.json").Open())) links.Write("{}");
+            using var project = zip.CreateEntry("project.ymmp").Open();
+            project.Write([0xef, 0xbb, 0xbf, 123, 34, 0xff, 34, 58, 49, 125]);
+        }
+        await Assert.ThrowsAsync<LegacyV1ReadException>(() => Ymmpx.ExtractAsync(At("badEncoding"), At("out"), Token));
+        Assert.False(Directory.Exists(At("out")));
+    }
+
+    [Fact]
     public async Task LegacyTraversalRejectedBeforeWriting()
     {
         using (var zip = ZipFile.Open(At("unsafe"), ZipArchiveMode.Create))

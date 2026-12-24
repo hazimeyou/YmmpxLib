@@ -38,3 +38,13 @@ public static class YmmpxRuntime
 
     internal static void ResetYmmBridgeForTesting() => Volatile.Write(ref ymmBridge, null);
 }
+
+// Keep implementations of Core interfaces out of the host-discovered plugin type list.
+// A partially installed package must still be able to show repair guidance.
+internal sealed class DependencyBridge(
+    Func<object?, IReadOnlyList<string>?> files,
+    Func<IReadOnlyList<string>, HostDependencies> inspect) : IYmmBridge, IYmmDependencyProvider
+{
+    public IReadOnlyList<string>? Files(object? owner) => files(owner);
+    public HostDependencies Inspect(IReadOnlyList<string> requestedFonts) => inspect(requestedFonts);
+}

@@ -5,6 +5,7 @@
     <Nullable>enable</Nullable>
     <AssemblyName>YmmpxLibV2</AssemblyName>
     <RootNamespace>YmmpxLibV2</RootNamespace>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageId>YmmpxLibV2</PackageId>
     <Authors>hazimeyou</Authors>
     <Description>v2 core library for YmmpxLib.</Description>
@@ -14,10 +15,12 @@
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
     <Deterministic>true</Deterministic>
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
-    <Version Condition="'$(Version)'==''">2.0.0-dev</Version>
+    <Version Condition="'$(Version)'==''">2.0.0-rc.1</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
   </PropertyGroup>
   <ItemGroup>
     <Reference Include="YmmpxLib" HintPath="..\libs\v1.1.0\YmmpxLib.dll" Private="true" />
+    <None Include="../docs/v2/nuget.md" Pack="true" PackagePath="README.md" />
     <None Include="../libs/v1.1.0/LICENSE.txt" Pack="true" PackagePath="licenses/v1/" />
     <None Include="../libs/v1.1.0/YmmpxLib.dll" Pack="true" PackagePath="lib/net10.0/" />
   </ItemGroup>

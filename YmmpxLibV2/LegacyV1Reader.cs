@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using System.Text;
 using System.Text.Json;
 
 namespace YmmpxLibV2;
@@ -44,6 +43,11 @@ public static class LegacyV1Reader
         if (detection.Status != YmmpxFormatDetectionStatus.LegacyV1)
             throw new LegacyV1ReadException(LegacyV1ReadError.NotLegacyV1, "The package is not a recognized LegacyV1 YMMPX package.");
 
+        return await OpenDetectedAsync(package, cancellationToken).ConfigureAwait(false);
+    }
+
+    internal static async Task<YmmpxPackageSession> OpenDetectedAsync(Stream package, CancellationToken cancellationToken)
+    {
         ZipArchive? archive = null;
         try
         {
@@ -329,9 +333,7 @@ public static class LegacyV1Reader
         if (entry.Length > maximumLength)
             throw new LegacyV1ReadException(LegacyV1ReadError.MetadataTooLarge, $"Legacy metadata is too large: {entry.FullName}");
 
-        await using var stream = entry.Open();
-        using var reader = new StreamReader(stream, new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: true, leaveOpen: false);
-        var text = await reader.ReadToEndAsync(cancellationToken).ConfigureAwait(false);
+        var text = await ArchiveMetadata.ReadAsync(entry, maximumLength, cancellationToken).ConfigureAwait(false);
         return preserveContent ? text : text.TrimStart('\uFEFF');
     }
 

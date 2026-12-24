@@ -129,7 +129,7 @@ public static class YmmpxPackageExtractor
             file.DiscardBackup();
     }
 
-    private sealed class PendingFile(string path, PackageOutputInputGuard destination)
+    internal sealed class PendingFile(string path, PackageOutputInputGuard destination)
     {
         private readonly string temporary = Path.Combine(Path.GetDirectoryName(path)!, $".{Guid.NewGuid():N}.tmp");
         private string? backup;
@@ -157,8 +157,13 @@ public static class YmmpxPackageExtractor
         internal void Validate()
         {
             destination.Validate();
-            staged!.RequireOriginal(temporary);
-            var info = new FileInfo(temporary);
+            RequireStagedContent(temporary);
+        }
+
+        private void RequireStagedContent(string location)
+        {
+            staged!.RequireOriginal(location);
+            var info = new FileInfo(location);
             if (info.Length != length || info.LastWriteTimeUtc != modified)
                 throw new IOException("Staged extraction file changed.");
         }
@@ -179,11 +184,11 @@ public static class YmmpxPackageExtractor
         {
             try
             {
-                staged!.RequireOriginal(path);
+                RequireStagedContent(path);
                 if (backup is null) File.Delete(path);
                 else
                 {
-                    destination.RequireOriginal(backup);
+                    destination.RequireUnchanged(backup);
                     File.Move(backup, path, overwrite: true);
                 }
             }
@@ -199,7 +204,7 @@ public static class YmmpxPackageExtractor
 
         internal void DiscardBackup()
         {
-            if (backup is not null) destination.TryDelete(backup);
+            if (backup is not null) destination.TryDelete(backup, requireUnchanged: true);
         }
     }
 }

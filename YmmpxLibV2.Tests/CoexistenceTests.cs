@@ -50,6 +50,6 @@ public sealed class CoexistenceTests
             AppContext.BaseDirectory,
             "..", "..", "..", "..",
             projectDirectory,
-            "bin", "Release", targetFramework, assemblyFileName));
+            "bin", new DirectoryInfo(AppContext.BaseDirectory).Parent!.Name, targetFramework, assemblyFileName));
     }
 }

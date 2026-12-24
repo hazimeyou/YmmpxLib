@@ -21,6 +21,10 @@ internal sealed class ManagementSession
     internal SharedSnapshot<IReadOnlyList<DependencyInfo>>? Catalog { get; set; }
     internal DependencyInfo? Editing { get; set; }
 
+    // A concrete TaskAwaiter<CoreType> value field in an async state machine forces
+    // the host to bind Core during type discovery, before the repair view can run.
+    internal static async Task Receive<T>(Task<T> operation, Action<T> apply) => apply(await operation);
+
     internal async Task UpdateAsync(SharedDataStore store, DependencyInfo? item)
     {
         var snapshot = Catalog ?? throw new InvalidOperationException();
@@ -34,6 +38,6 @@ internal sealed class ManagementSession
             if (item is null) list.RemoveAt(index);
             else list[index] = item;
         }
-        Catalog = await store.SaveCatalogAsync(snapshot with { Value = list });
+        await Receive(store.SaveCatalogAsync(snapshot with { Value = list }), saved => Catalog = saved);
     }
 }

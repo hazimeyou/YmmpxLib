@@ -171,6 +171,7 @@ public static class PackageManifestSerializer
 {
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
+        AllowDuplicateProperties = false,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true
     };
@@ -223,7 +224,8 @@ public static class PackageManifestSerializer
 
             try
             {
-                return new PackageManifest(SchemaVersion, Resources.Select(resource => resource.ToResource()), Project?.ToProject());
+                return new PackageManifest(SchemaVersion, Resources.Select(resource => resource?.ToResource()
+                    ?? throw new PackageManifestException("Null manifest resource.")), Project?.ToProject());
             }
             catch (ArgumentException exception)
             {

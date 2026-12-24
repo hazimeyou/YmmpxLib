@@ -61,6 +61,7 @@ public static class YmmpxFormatDescriptorSerializer
 {
     private static readonly JsonSerializerOptions SerializerOptions = new()
     {
+        AllowDuplicateProperties = false,
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = true
     };
@@ -112,7 +113,7 @@ public static class YmmpxFormatDescriptorSerializer
     {
         public string? Format { get; set; }
         public int MajorVersion { get; set; }
-        public int MinorVersion { get; set; }
+        public required int MinorVersion { get; set; }
         public string? Manifest { get; set; }
     }
 }

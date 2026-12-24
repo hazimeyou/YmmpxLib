@@ -9,7 +9,8 @@
     <Nullable>enable</Nullable>
     <AssemblyName>YmmpxLibV2Plugin</AssemblyName>
     <RootNamespace>YmmpxLibV2.Plugin</RootNamespace>
-    <Version Condition="'$(Version)'==''">2.0.0-dev</Version>
+    <Version Condition="'$(Version)'==''">2.0.0-rc.1</Version>
+    <AssemblyVersion>2.0.0.0</AssemblyVersion>
   </PropertyGroup>
 
   <ItemGroup>

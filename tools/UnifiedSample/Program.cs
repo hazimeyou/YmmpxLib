@@ -33,8 +33,7 @@ static async Task<int> RunAsync(string[] args)
         var restored = await Ymmpx.ExtractAsync(package, directory);
         Console.WriteLine(restored.Detection.ReaderRoute);
         Console.WriteLine(restored.ProjectFilePath);
-        return restored.Package.Sources.Error is null && restored.Package.Sources.Links.Count == 0
-            && restored.Unverified.Count == 0 ? 0 : 3;
+        return restored.NeedsReview ? 3 : 0;
     }
     if (args is [var project, var output, var data, .. var exactReferences])
     {

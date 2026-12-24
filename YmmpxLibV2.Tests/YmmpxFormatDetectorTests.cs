@@ -81,6 +81,9 @@ public sealed class YmmpxFormatDetectorTests
 
     [Theory]
     [InlineData("{")]
+    [InlineData("")]
+    [InlineData("""{"format":"ymmpx","majorVersion":2,"manifest":"manifest.v2.json"}""")]
+    [InlineData("""{"format":"ymmpx","majorVersion":4,"majorVersion":2,"minorVersion":0,"manifest":"manifest.v2.json"}""")]
     [InlineData("{\"format\":\"not-ymmpx\",\"majorVersion\":2,\"minorVersion\":0,\"manifest\":\"manifest.v2.json\"}")]
     public async Task RejectsMalformedOrWrongFormatDescriptor(string descriptorJson)
     {

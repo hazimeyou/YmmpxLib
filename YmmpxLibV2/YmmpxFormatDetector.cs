@@ -45,7 +45,7 @@ public static class YmmpxFormatDetector
 
             return await DetectLegacyV1Async(archive.Entries, cancellationToken).ConfigureAwait(false);
         }
-        catch (InvalidDataException)
+        catch (Exception ex) when (ex is InvalidDataException or DecoderFallbackException)
         {
             return YmmpxFormatDetectionResult.InvalidArchive();
         }
@@ -74,9 +74,12 @@ public static class YmmpxFormatDetector
             if (descriptor.MinorVersion > YmmpxFormatDescriptor.SupportedMinorVersion)
                 return YmmpxFormatDetectionResult.UnsupportedMinorVersion(descriptor);
 
-            return YmmpxFormatDetectionResult.SupportedV2(descriptor);
+            // Version 2.0 defines a single, fixed manifest. Never read a different entry than advertised.
+            return descriptor.Manifest == PackageManifest.FileName
+                ? YmmpxFormatDetectionResult.SupportedV2(descriptor)
+                : YmmpxFormatDetectionResult.InvalidDescriptor();
         }
-        catch (YmmpxFormatDescriptorException)
+        catch (Exception ex) when (ex is YmmpxFormatDescriptorException or ArgumentException)
         {
             return YmmpxFormatDetectionResult.InvalidDescriptor();
         }
@@ -139,7 +142,7 @@ public static class YmmpxFormatDetector
             await buffer.WriteAsync(bytes.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
         }
 
-        return Encoding.UTF8.GetString(buffer.GetBuffer(), 0, (int)buffer.Length).TrimStart('\uFEFF');
+        return new UTF8Encoding(false, true).GetString(buffer.GetBuffer(), 0, (int)buffer.Length).TrimStart('\uFEFF');
     }
 }
 
